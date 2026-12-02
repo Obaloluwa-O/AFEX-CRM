@@ -18,7 +18,7 @@ export const TRIGGER_META: Record<AutomationTriggerType, TriggerMeta> = {
     pillClass: 'border-teal-500/30 bg-teal-500/10 text-teal-300',
   },
   keyword_match: {
-    pillClass: 'border-purple-500/30 bg-purple-500/10 text-purple-300',
+    pillClass: 'border-[#e1261c]/30 bg-[#e1261c]/10 text-[#e1261c]',
   },
   new_contact_created: {
     pillClass: 'border-primary/30 bg-primary/10 text-primary',

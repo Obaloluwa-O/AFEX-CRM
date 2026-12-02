@@ -28,13 +28,13 @@ import { useTranslations } from 'next-intl';
 import type { Tag } from '@/types';
 
 const PRESET_COLORS = [
-  { name: 'red', value: '#ef4444' },
+  { name: 'red', value: '#e1261c' },
   { name: 'orange', value: '#f97316' },
   { name: 'amber', value: '#f59e0b' },
   { name: 'emerald', value: '#10b981' },
   { name: 'cyan', value: '#06b6d4' },
   { name: 'blue', value: '#3b82f6' },
-  { name: 'violet', value: '#8b5cf6' },
+  { name: 'charcoal', value: '#54565b' },
   { name: 'pink', value: '#ec4899' },
 ];
 

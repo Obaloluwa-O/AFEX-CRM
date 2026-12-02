@@ -26,11 +26,11 @@ export const chartColors = {
     fill: "fill-emerald-500",
     text: "text-emerald-500",
   },
-  violet: {
-    bg: "bg-violet-500",
-    stroke: "stroke-violet-500",
-    fill: "fill-violet-500",
-    text: "text-violet-500",
+  afex: {
+    bg: "bg-[#e1261c]",
+    stroke: "stroke-[#e1261c]",
+    fill: "fill-[#e1261c]",
+    text: "text-[#e1261c]",
   },
   amber: {
     bg: "bg-amber-500",
@@ -62,11 +62,11 @@ export const chartColors = {
     fill: "fill-lime-500",
     text: "text-lime-500",
   },
-  fuchsia: {
-    bg: "bg-fuchsia-500",
-    stroke: "stroke-fuchsia-500",
-    fill: "fill-fuchsia-500",
-    text: "text-fuchsia-500",
+  rose: {
+    bg: "bg-rose-500",
+    stroke: "stroke-rose-500",
+    fill: "fill-rose-500",
+    text: "text-rose-500",
   },
   teal: {
     bg: "bg-teal-600",

@@ -44,8 +44,8 @@ import { useTranslations } from "next-intl";
 
 const STAGE_COLORS = [
   "#3b82f6",
-  "#6366f1",
-  "#8b5cf6",
+  "#0ea5e9",
+  "#e1261c",
   "#ec4899",
   "#f43f5e",
   "#f97316",
