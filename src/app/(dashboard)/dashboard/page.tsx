@@ -19,6 +19,8 @@ import {
   type OverviewRange,
 } from '@/lib/dashboard/overview'
 import { derivePresence } from '@/lib/presence'
+import { FEATURES } from '@/lib/features'
+import { cn } from '@/lib/utils'
 
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
 import { AttentionRow } from '@/components/dashboard/attention-row'
@@ -130,6 +132,14 @@ function DashboardPageInner() {
     [overview, now],
   )
 
+  const visibleActivity = useMemo(
+    () =>
+      FEATURES.pipelines
+        ? activity
+        : (activity?.filter((item) => item.kind !== 'deal') ?? null),
+    [activity],
+  )
+
   if (failed && !data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
@@ -163,15 +173,22 @@ function DashboardPageInner() {
             <ReplyQueueCard data={data} now={now} />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            <PipelineCard data={data} currency={defaultCurrency} />
+          <div
+            className={cn(
+              'grid grid-cols-1 gap-4 lg:grid-cols-2',
+              FEATURES.pipelines && '2xl:grid-cols-3',
+            )}
+          >
+            {FEATURES.pipelines ? (
+              <PipelineCard data={data} currency={defaultCurrency} />
+            ) : null}
             <TeamCard data={data} now={now} />
-            <div className="lg:col-span-2 2xl:col-span-1">
+            <div className={FEATURES.pipelines ? 'lg:col-span-2 2xl:col-span-1' : undefined}>
               <CampaignsCard data={data} />
             </div>
           </div>
 
-          <ActivityFeed items={activity} loading={activityLoading} />
+          <ActivityFeed items={visibleActivity} loading={activityLoading} />
         </>
       )}
     </div>

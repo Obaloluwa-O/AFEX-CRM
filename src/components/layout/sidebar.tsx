@@ -26,6 +26,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { FEATURES, isFeatureRouteEnabled } from "@/lib/features";
 import { AfexMark } from "@/components/brand/afex-logo";
 import type { AccountRole } from "@/lib/auth/roles";
 
@@ -209,7 +210,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         {/* Main navigation */}
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
-            {navItems.map((item) => {
+            {navItems
+              .filter((item) => isFeatureRouteEnabled(item.href))
+              .map((item) => {
               const isActive =
                 pathname === item.href ||
                 (item.href !== "/dashboard" && pathname.startsWith(item.href));
@@ -222,7 +225,9 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               // (cleared by marking notifications read), not "currently
               // viewing this section".
               const showNotificationBadge =
-                item.href === "/notifications" && unreadNotifications > 0;
+                FEATURES.notifications &&
+                item.href === "/notifications" &&
+                unreadNotifications > 0;
 
               return (
                 <li key={item.href}>

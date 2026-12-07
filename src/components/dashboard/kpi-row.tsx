@@ -3,6 +3,8 @@
 import { useFormatter, useTranslations } from 'next-intl'
 
 import { formatCurrency } from '@/lib/currency'
+import { FEATURES } from '@/lib/features'
+import { cn } from '@/lib/utils'
 import {
   compare,
   ratio,
@@ -24,10 +26,16 @@ export function KpiRow({
   const format = useFormatter()
   const formatDuration = useFormatDuration()
 
+  const gridClass = cn(
+    'grid grid-cols-1 gap-3 sm:grid-cols-2',
+    FEATURES.pipelines ? 'xl:grid-cols-5' : 'xl:grid-cols-4',
+  )
+
   if (!data) {
+    const skeletonCount = FEATURES.pipelines ? 5 : 4
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div className={gridClass}>
+        {Array.from({ length: skeletonCount }).map((_, i) => (
           <KpiTileSkeleton key={i} />
         ))}
       </div>
@@ -41,7 +49,7 @@ export function KpiRow({
   const percent = (v: number) => format.number(v, { style: 'percent', maximumFractionDigits: 0 })
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div className={gridClass}>
       <KpiTile
         title={t('newConversations')}
         info={t('newConversationsInfo')}
@@ -66,15 +74,17 @@ export function KpiRow({
         comparisonLabel={comparisonLabel}
         footer={<Sparkline values={seriesValues(volume.series, 'resolved')} />}
       />
-      <KpiTile
-        title={t('dealsWon')}
-        info={t('dealsWonInfo')}
-        value={format.number(kpis.dealsWon)}
-        unit={formatCurrency(kpis.dealsWonValue, currency)}
-        change={compare(kpis.dealsWon, kpis.dealsWonPrevious)}
-        comparisonLabel={comparisonLabel}
-        footer={<Sparkline values={seriesValues(volume.series, 'dealsWon')} />}
-      />
+      {FEATURES.pipelines ? (
+        <KpiTile
+          title={t('dealsWon')}
+          info={t('dealsWonInfo')}
+          value={format.number(kpis.dealsWon)}
+          unit={formatCurrency(kpis.dealsWonValue, currency)}
+          change={compare(kpis.dealsWon, kpis.dealsWonPrevious)}
+          comparisonLabel={comparisonLabel}
+          footer={<Sparkline values={seriesValues(volume.series, 'dealsWon')} />}
+        />
+      ) : null}
       <KpiTile
         title={t('readRate')}
         info={t('readRateInfo')}

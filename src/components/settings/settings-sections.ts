@@ -14,6 +14,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { FEATURES } from '@/lib/features';
+
 /**
  * Settings information architecture for the redesigned page.
  *
@@ -74,14 +76,19 @@ function isSection(value: string | null): value is SettingsSection {
   return !!value && (SETTINGS_SECTIONS as readonly string[]).includes(value);
 }
 
+export function isSectionEnabled(section: SettingsSection): boolean {
+  if (section === 'deals') return FEATURES.pipelines;
+  return true;
+}
+
 /**
  * Resolve a raw `?tab=` value to a section. Legacy tabs from the old
  * flat layout collapse onto their new home (Tags + Custom fields → the
- * merged "Fields & tags" section). Anything unknown falls back to the
- * Overview landing.
+ * merged "Fields & tags" section). Anything unknown or disabled falls
+ * back to the Overview landing.
  */
 export function resolveSection(raw: string | null): SettingsSection {
   if (raw === 'tags' || raw === 'custom-fields') return 'fields';
-  if (isSection(raw)) return raw;
+  if (isSection(raw) && isSectionEnabled(raw)) return raw;
   return DEFAULT_SECTION;
 }

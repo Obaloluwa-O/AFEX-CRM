@@ -138,3 +138,32 @@ describe("middleware — every dashboard route requires a session", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 });
+
+describe("middleware — feature-flagged routes", () => {
+  it.each(["/pipelines", "/flows", "/flows/abc", "/agents", "/notifications"])(
+    "redirects a signed-in visitor on disabled route %s to /dashboard with rotated cookies",
+    async (route) => {
+      mockUser = { id: "user-1" };
+      refreshedCookies = [ROTATED];
+
+      const res = await middleware(new NextRequest(`https://app.test${route}`));
+
+      expect(res.status).toBe(307);
+      expect(new URL(res.headers.get("location")!).pathname).toBe("/dashboard");
+      expect(res.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
+    },
+  );
+
+  it.each(["/dashboard", "/inbox", "/contacts", "/broadcasts", "/automations", "/settings"])(
+    "allows a signed-in visitor on enabled route %s",
+    async (route) => {
+      mockUser = { id: "user-1" };
+      refreshedCookies = [ROTATED];
+
+      const res = await middleware(new NextRequest(`https://app.test${route}`));
+
+      expect(res.headers.get("location")).toBeNull();
+      expect(res.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
+    },
+  );
+});
