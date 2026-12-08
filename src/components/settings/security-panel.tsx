@@ -1,8 +1,10 @@
 'use client';
 
+import { FEATURES } from '@/lib/features';
 import { PasswordForm } from './password-form';
 import { SessionsCard } from './sessions-card';
 import { SettingsPanelHead } from './settings-panel-head';
+import { TwoFactorCard } from './two-factor-card';
 import { useTranslations } from 'next-intl';
 
 /**
@@ -19,6 +21,7 @@ export function SecurityPanel() {
       />
       <div className="space-y-4">
         <PasswordForm />
+        {FEATURES.twoFactorAuth ? <TwoFactorCard /> : null}
         <SessionsCard />
       </div>
     </section>

@@ -249,9 +249,11 @@ export function TagManager() {
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{t('deleteTag')}</DialogTitle>
+            <DialogTitle>Are you sure you want to delete?</DialogTitle>
             <DialogDescription>
-              {tagToDelete ? t('deleteConfirm', { name: tagToDelete.name }) : null}
+              {tagToDelete
+                ? `Deleting "${tagToDelete.name}" will remove it from all contacts in this group and cannot be undone.`
+                : null}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

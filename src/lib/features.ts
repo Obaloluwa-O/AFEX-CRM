@@ -9,6 +9,7 @@ export const FEATURES = {
   flows: false,
   aiAgents: false,
   notifications: false,
+  twoFactorAuth: true,
 } as const;
 
 export type FeatureKey = keyof typeof FEATURES;

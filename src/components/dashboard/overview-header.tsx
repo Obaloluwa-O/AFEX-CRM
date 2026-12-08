@@ -13,12 +13,20 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   OVERVIEW_RANGES,
   minutesBetween,
   needsSetup,
   type DashboardOverview,
   type OverviewRange,
 } from '@/lib/dashboard/overview'
+import { FEATURES } from '@/lib/features'
 import { Skeleton } from './skeleton'
 import { useFormatDuration } from './use-format-duration'
 import { WhatsAppHealthChip } from './whatsapp-health-chip'
@@ -37,18 +45,41 @@ function partOfDay(date: Date): 'morning' | 'afternoon' | 'evening' {
   return 'evening'
 }
 
+const MONTHS = [
+  { value: '0', label: 'Jan' },
+  { value: '1', label: 'Feb' },
+  { value: '2', label: 'Mar' },
+  { value: '3', label: 'Apr' },
+  { value: '4', label: 'May' },
+  { value: '5', label: 'Jun' },
+  { value: '6', label: 'Jul' },
+  { value: '7', label: 'Aug' },
+  { value: '8', label: 'Sep' },
+  { value: '9', label: 'Oct' },
+  { value: '10', label: 'Nov' },
+  { value: '11', label: 'Dec' },
+] as const
+
 export function OverviewHeader({
   data,
   now,
   name,
   range,
   onRangeChange,
+  selectedYear,
+  selectedMonth,
+  onYearChange,
+  onMonthChange,
 }: {
   data: DashboardOverview | null
   now: number
   name: string | null
   range: OverviewRange
   onRangeChange: (range: OverviewRange) => void
+  selectedYear: number | null
+  selectedMonth: number | null
+  onYearChange: (year: number | null) => void
+  onMonthChange: (month: number | null) => void
 }) {
   const t = useTranslations('Dashboard.overview.header')
   const router = useRouter()
@@ -97,6 +128,41 @@ export function OverviewHeader({
             ))}
           </TabsList>
         </Tabs>
+        <Select
+          value={selectedMonth != null ? String(selectedMonth) : 'all'}
+          onValueChange={(v) => onMonthChange(v === 'all' ? null : Number(v))}
+        >
+          <SelectTrigger className="h-8 w-[110px] text-xs">
+            <SelectValue placeholder="Month" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All months</SelectItem>
+            {MONTHS.map((m) => (
+              <SelectItem key={m.value} value={m.value}>
+                {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={selectedYear != null ? String(selectedYear) : 'all'}
+          onValueChange={(v) => onYearChange(v === 'all' ? null : Number(v))}
+        >
+          <SelectTrigger className="h-8 w-[95px] text-xs">
+            <SelectValue placeholder="Year" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All years</SelectItem>
+            {[0, 1, 2].map((offset) => {
+              const y = new Date(now).getFullYear() - offset
+              return (
+                <SelectItem key={y} value={String(y)}>
+                  {y}
+                </SelectItem>
+              )
+            })}
+          </SelectContent>
+        </Select>
         <DropdownMenu>
           <DropdownMenuTrigger className={buttonVariants({ size: 'sm' })}>
             <Plus aria-hidden />
@@ -104,7 +170,9 @@ export function OverviewHeader({
             <ChevronDown className="opacity-70" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            {NEW_ITEMS.map(({ key, href, icon: Icon }) => (
+            {NEW_ITEMS.filter(
+              ({ key }) => FEATURES.pipelines || key !== 'newDeal',
+            ).map(({ key, href, icon: Icon }) => (
               <DropdownMenuItem key={key} onClick={() => router.push(href)}>
                 <Icon aria-hidden />
                 {t(key)}

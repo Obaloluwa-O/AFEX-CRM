@@ -129,7 +129,7 @@
           "1": "Hoje",
           "7": "7 dias",
           "30": "30 dias",
-          "90": "90 dias"
+          "365": "1 ano"
         },
         "new": "Novo",
         "newContact": "Novo contato",
@@ -188,7 +188,7 @@
           "1": "vs ontem",
           "7": "vs 7 dias anteriores",
           "30": "vs 30 dias anteriores",
-          "90": "vs 90 dias anteriores"
+          "365": "vs ano anterior"
         },
         "noComparison": "Sem alteração",
         "new": "Novo",

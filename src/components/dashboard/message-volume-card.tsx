@@ -117,17 +117,27 @@ export function MessageVolumeCard({ data }: { data: DashboardOverview | null }) 
               )}
             </dl>
             {view === 'time' ? (
-              <BarChart
-                className="min-h-[240px] flex-1"
-                data={timeData}
-                index="label"
-                categories={[incomingLabel, outgoingLabel]}
-                colors={['teal', 'afex']}
-                type="stacked"
-                yAxisWidth={36}
-                legendPosition="right"
-                valueFormatter={(v) => format.number(v)}
-              />
+              <div className="min-w-0 flex-1 overflow-x-auto pb-1">
+                <div
+                  style={
+                    timeData.length > 14
+                      ? { minWidth: `${Math.max(timeData.length * 24, 600)}px` }
+                      : undefined
+                  }
+                >
+                  <BarChart
+                    className="min-h-[240px] w-full"
+                    data={timeData}
+                    index="label"
+                    categories={[incomingLabel, outgoingLabel]}
+                    colors={['teal', 'afex']}
+                    type="stacked"
+                    yAxisWidth={36}
+                    legendPosition="right"
+                    valueFormatter={(v) => format.number(v)}
+                  />
+                </div>
+              </div>
             ) : (
               <BarChart
                 className="min-h-[240px] flex-1"

@@ -12,6 +12,7 @@ import { loadActivity } from '@/lib/dashboard/queries'
 import type { ActivityItem } from '@/lib/dashboard/types'
 import {
   browserTimeZone,
+  bucketDate,
   loadOverview,
   needsSetup,
   parseOverviewRange,
@@ -53,6 +54,8 @@ function DashboardPageInner() {
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
+  const [selectedYear, setSelectedYear] = useState<number | null>(null)
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null)
   const [activity, setActivity] = useState<ActivityItem[] | null>(null)
   const [activityLoading, setActivityLoading] = useState(true)
   const [now, setNow] = useState(() => Date.now())
@@ -75,9 +78,12 @@ function DashboardPageInner() {
       })
   }, [])
 
+  const effectiveRange: OverviewRange =
+    selectedYear != null || selectedMonth != null ? 365 : range
+
   useEffect(() => {
-    refresh(range)
-  }, [range, refresh])
+    refresh(effectiveRange)
+  }, [effectiveRange, refresh])
 
   useEffect(() => {
     loadActivity(createClient(), 50)
@@ -114,6 +120,8 @@ function DashboardPageInner() {
 
   const handleRangeChange = useCallback(
     (next: OverviewRange) => {
+      setSelectedYear(null)
+      setSelectedMonth(null)
       const params = new URLSearchParams(searchParams.toString())
       params.set('range', String(next))
       setFailed(false)
@@ -122,7 +130,27 @@ function DashboardPageInner() {
     [router, searchParams],
   )
 
-  const data = overview?.days === range ? overview : null
+  const rawData = overview?.days === effectiveRange ? overview : null
+  const data = useMemo(() => {
+    if (!rawData) return null
+    if (selectedYear == null && selectedMonth == null) return rawData
+    const targetYear = selectedYear ?? new Date(now).getFullYear()
+    const filteredSeries = rawData.volume.series.filter((p) => {
+      const d = bucketDate(p.t)
+      if (selectedYear != null && d.getFullYear() !== selectedYear) return false
+      if (selectedMonth != null && (d.getFullYear() !== targetYear || d.getMonth() !== selectedMonth)) {
+        return false
+      }
+      return true
+    })
+    return {
+      ...rawData,
+      volume: {
+        ...rawData.volume,
+        series: filteredSeries,
+      },
+    }
+  }, [rawData, selectedYear, selectedMonth, now])
 
   const onlineCount = useMemo(
     () =>
@@ -157,8 +185,12 @@ function DashboardPageInner() {
         data={data}
         now={now}
         name={profile?.full_name ?? null}
-        range={range}
+        range={effectiveRange}
         onRangeChange={handleRangeChange}
+        selectedYear={selectedYear}
+        selectedMonth={selectedMonth}
+        onYearChange={setSelectedYear}
+        onMonthChange={setSelectedMonth}
       />
 
       {data && needsSetup(data.setup) ? (

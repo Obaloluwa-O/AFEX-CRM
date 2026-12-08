@@ -18,6 +18,7 @@
 // ============================================================
 
 import { NextResponse } from "next/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import {
@@ -182,7 +183,7 @@ export async function POST(request: Request) {
     if (!limit.success) return rateLimitResponse(limit);
 
     const body = (await request.json().catch(() => null)) as
-      | { role?: unknown; expiresInDays?: unknown; label?: unknown }
+      | { role?: unknown; expiresInDays?: unknown; label?: unknown; email?: unknown }
       | null;
 
     const role = body?.role;
@@ -205,6 +206,11 @@ export async function POST(request: Request) {
     const expiryDays = clampExpiryDays(expiresInDays);
     const expiresAt = inviteExpiresAt(expiryDays);
 
+    const email =
+      typeof body?.email === "string" && body.email.trim() !== ""
+        ? body.email.trim().toLowerCase()
+        : null;
+
     let label: string | null = null;
     if (typeof body?.label === "string") {
       const trimmed = body.label.trim();
@@ -215,6 +221,9 @@ export async function POST(request: Request) {
         );
       }
       label = trimmed === "" ? null : trimmed;
+    }
+    if (!label && email) {
+      label = email.slice(0, MAX_LABEL_LEN);
     }
 
     const { token, hash } = generateInviteToken();
@@ -240,13 +249,43 @@ export async function POST(request: Request) {
       );
     }
 
+    const url = inviteUrl(token, getBaseUrl(request));
+
+    let emailSent = false;
+    let emailError: string | undefined;
+    if (email) {
+      const urlEnv = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!urlEnv || !serviceKey) {
+        emailError = "Email invites require SUPABASE_SERVICE_ROLE_KEY";
+      } else {
+        try {
+          const admin = createSupabaseClient(urlEnv, serviceKey, {
+            auth: { autoRefreshToken: false, persistSession: false },
+          });
+          const { error: inviteErr } = await admin.auth.admin.inviteUserByEmail(email, {
+            redirectTo: url,
+          });
+          if (inviteErr) {
+            emailError = inviteErr.message;
+          } else {
+            emailSent = true;
+          }
+        } catch (err) {
+          emailError = err instanceof Error ? err.message : "Failed to send invite email";
+        }
+      }
+    }
+
     return NextResponse.json(
       {
         invitation: data,
         // Plaintext payload — visible to the admin exactly once.
         token,
-        url: inviteUrl(token, getBaseUrl(request)),
+        url,
         expiresInDays: expiryDays,
+        emailSent,
+        ...(emailError ? { emailError } : {}),
       },
       { status: 201 },
     );

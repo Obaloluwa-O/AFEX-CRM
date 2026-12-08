@@ -111,7 +111,7 @@ export function InviteMemberDialog({
         body: JSON.stringify({
           role,
           expiresInDays: Number(expiry),
-          label: trimmedLabel || undefined,
+          email: trimmedLabel || undefined,
         }),
       });
 
@@ -124,7 +124,17 @@ export function InviteMemberDialog({
       const data = (await res.json()) as {
         url: string;
         expiresInDays: number;
+        emailSent?: boolean;
+        emailError?: string;
       };
+
+      if (trimmedLabel) {
+        if (data.emailSent) {
+          toast.success(`Invite email sent to ${trimmedLabel}`);
+        } else if (data.emailError) {
+          toast.warning(`Invite link created, but email could not be sent: ${data.emailError}`);
+        }
+      }
 
       setResult({
         url: data.url,
@@ -308,18 +318,19 @@ export function InviteMemberDialog({
 
               <div className="space-y-2">
                 <Label className="text-muted-foreground">
-                  {t('labelTitle')}{' '}
+                  Email{' '}
                   <span className="text-xs text-muted-foreground">{t('optional')}</span>
                 </Label>
                 <Input
-                  placeholder={t('labelPlaceholder')}
+                  type="email"
+                  placeholder="teammate@afexnigeria.com"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   maxLength={MAX_LABEL_LEN}
                   className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
                 />
                 <p className="text-xs text-muted-foreground">
-                  {t('labelHint')}
+                  If provided, we&apos;ll email them the signup invite link directly.
                 </p>
               </div>
             </div>
