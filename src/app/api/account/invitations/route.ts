@@ -18,7 +18,7 @@
 // ============================================================
 
 import { NextResponse } from "next/server";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import nodemailer from "nodemailer";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
 import {
@@ -254,23 +254,31 @@ export async function POST(request: Request) {
     let emailSent = false;
     let emailError: string | undefined;
     if (email) {
-      const urlEnv = process.env.NEXT_PUBLIC_SUPABASE_URL;
-      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-      if (!urlEnv || !serviceKey) {
-        emailError = "Email invites require SUPABASE_SERVICE_ROLE_KEY";
+      const gmailUser = process.env.GMAIL_USER?.trim();
+      const gmailAppPassword = process.env.GMAIL_APP_PASSWORD?.trim();
+
+      if (!gmailUser || !gmailAppPassword) {
+        emailError = "Configure GMAIL_USER and GMAIL_APP_PASSWORD to send invite emails";
       } else {
         try {
-          const admin = createSupabaseClient(urlEnv, serviceKey, {
-            auth: { autoRefreshToken: false, persistSession: false },
+          const transporter = nodemailer.createTransport({
+            host: "smtp.gmail.com",
+            port: 465,
+            secure: true,
+            auth: {
+              user: gmailUser,
+              pass: gmailAppPassword,
+            },
           });
-          const { error: inviteErr } = await admin.auth.admin.inviteUserByEmail(email, {
-            redirectTo: url,
+
+          await transporter.sendMail({
+            from: `AFEX CRM <${gmailUser}>`,
+            to: email,
+            subject: "You're invited to join AFEX CRM",
+            text: `You've been invited to join AFEX CRM as ${role}.\n\nCreate your account and join here:\n${url}\n\nThis link expires in ${expiryDays} days.`,
+            html: `<p>You've been invited to join <strong>AFEX CRM</strong> as <strong>${role}</strong>.</p><p><a href="${url}">Click here to create your account and join</a></p><p>Or copy this link into your browser:<br/>${url}</p><p>This link expires in ${expiryDays} days.</p>`,
           });
-          if (inviteErr) {
-            emailError = inviteErr.message;
-          } else {
-            emailSent = true;
-          }
+          emailSent = true;
         } catch (err) {
           emailError = err instanceof Error ? err.message : "Failed to send invite email";
         }

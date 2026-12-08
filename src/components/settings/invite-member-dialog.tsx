@@ -67,6 +67,8 @@ interface CreatedInvite {
   /** Snapshotted at creation time so a later account rename can't
    *  retroactively change the wa.me message text on the result step. */
   accountName: string;
+  emailSent: boolean;
+  email?: string;
 }
 
 export function InviteMemberDialog({
@@ -142,12 +144,9 @@ export function InviteMemberDialog({
         url: data.url,
         role,
         expiresInDays: data.expiresInDays,
-        // Snapshot the account name into the result so the wa.me
-        // share message has team context. Falls back to a generic
-        // string if `account` hasn't loaded yet (shouldn't happen
-        // — the dialog requires admin+ which requires a loaded
-        // profile — but stay safe).
         accountName: account?.name ?? t('fallbackAccountName'),
+        emailSent: Boolean(data.emailSent),
+        email: trimmedEmail,
       });
       onCreated();
     } catch (err) {
@@ -198,14 +197,16 @@ export function InviteMemberDialog({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-popover-foreground">
                 <Sparkles className="size-4 text-primary" />
-                {t('inviteCreated')}
+                {result.emailSent ? 'Invite sent' : t('inviteCreated')}
               </DialogTitle>
               <DialogDescription className="text-muted-foreground">
-                {t.rich('inviteCreatedDesc', {
-                  role: tRoles(result.role),
-                  days: result.expiresInDays,
-                  bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
-                })}
+                {result.emailSent
+                  ? `An invite link was sent to ${result.email}. You can also copy it below.`
+                  : t.rich('inviteCreatedDesc', {
+                      role: tRoles(result.role),
+                      days: result.expiresInDays,
+                      bold: (chunks: React.ReactNode) => <strong>{chunks}</strong>
+                    })}
               </DialogDescription>
             </DialogHeader>
 
@@ -227,37 +228,6 @@ export function InviteMemberDialog({
                   {t('copy')}
                 </Button>
               </div>
-
-              {/* Higher-contrast amber than the original 10% / amber-200.
-                  Reviewed against slate-900 to meet WCAG AAA for body
-                  text (target ratio 7:1). Border bumped to /50, bg to
-                  /15, foreground promoted to amber-100 for the strong
-                  intro, amber-200 for the body. */}
-              <div className="rounded-md border border-amber-500/50 bg-amber-500/15 px-3 py-2 text-xs text-amber-200">
-                <strong className="font-semibold text-amber-100">
-                  {t('saveLinkNow')}
-                </strong>{' '}
-                {t('saveLinkHint')}
-              </div>
-
-              {/* Anchor styled with `buttonVariants` rather than wrapping
-                  in <Button asChild>. The wacrm Button is the Base UI
-                  ButtonPrimitive — it has no Radix-style asChild slot.
-                  Direct anchor preserves right-click "Open in new tab"
-                  behaviour too. */}
-              <a
-                href={whatsappShareUrl(result.url)}
-                target="_blank"
-                rel="noreferrer noopener"
-                className={buttonVariants({
-                  variant: 'outline',
-                  className:
-                    'w-full border-border text-muted-foreground hover:bg-muted',
-                })}
-              >
-                <MessageCircle className="size-4" />
-                {t('sendViaWhatsApp')}
-              </a>
             </div>
 
             <DialogFooter className="bg-popover border-border">
