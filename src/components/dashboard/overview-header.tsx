@@ -50,17 +50,13 @@ const MONTHS = [
   { value: '11', label: 'Dec' },
 ] as const
 
-const MIN_YEAR = 2026
-
 export function OverviewHeader({
   data,
   now,
   name,
   range,
   onRangeChange,
-  selectedYear,
   selectedMonth,
-  onYearChange,
   onMonthChange,
 }: {
   data: DashboardOverview | null
@@ -68,9 +64,7 @@ export function OverviewHeader({
   name: string | null
   range: OverviewRange
   onRangeChange: (range: OverviewRange) => void
-  selectedYear: number | null
   selectedMonth: number | null
-  onYearChange: (year: number | null) => void
   onMonthChange: (month: number | null) => void
 }) {
   const t = useTranslations('Dashboard.overview.header')
@@ -136,27 +130,6 @@ export function OverviewHeader({
             {MONTHS.map((m) => (
               <SelectItem key={m.value} value={m.value}>
                 {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={selectedYear != null ? String(selectedYear) : 'all'}
-          onValueChange={(v) => onYearChange(v === 'all' ? null : Number(v))}
-        >
-          <SelectTrigger className="h-8 w-[100px] text-xs">
-            <SelectValue>
-              {selectedYear != null ? String(selectedYear) : 'All years'}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All years</SelectItem>
-            {Array.from(
-              { length: Math.max(1, new Date(now).getFullYear() - MIN_YEAR + 1) },
-              (_, i) => MIN_YEAR + i,
-            ).map((y) => (
-              <SelectItem key={y} value={String(y)}>
-                {y}
               </SelectItem>
             ))}
           </SelectContent>

@@ -54,7 +54,6 @@ function DashboardPageInner() {
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
-  const [selectedYear, setSelectedYear] = useState<number | null>(null)
   const [selectedMonth, setSelectedMonth] = useState<number | null>(null)
   const [activity, setActivity] = useState<ActivityItem[] | null>(null)
   const [activityLoading, setActivityLoading] = useState(true)
@@ -62,7 +61,7 @@ function DashboardPageInner() {
   const requestRef = useRef(0)
   const debounceRef = useRef<number | null>(null)
 
-  const refresh = useCallback((days: OverviewRange) => {
+  const refresh = useCallback((days: OverviewRange | 90) => {
     const request = ++requestRef.current
     loadOverview(createClient(), days, browserTimeZone())
       .then((data) => {
@@ -78,12 +77,15 @@ function DashboardPageInner() {
       })
   }, [])
 
-  const effectiveRange: OverviewRange =
-    selectedYear != null || selectedMonth != null ? 365 : range
+  // Month filtering uses the 90-day RPC window (Nov & Dec 2026 fit within 90 days).
+  const isOneYear = selectedMonth == null && range === 365
+  const rpcDays: 1 | 7 | 30 | 90 =
+    selectedMonth != null ? 90 : range === 365 ? 30 : range
 
   useEffect(() => {
-    refresh(effectiveRange)
-  }, [effectiveRange, refresh])
+    if (isOneYear) return
+    refresh(rpcDays)
+  }, [isOneYear, rpcDays, refresh])
 
   useEffect(() => {
     loadActivity(createClient(), 50)
@@ -120,7 +122,6 @@ function DashboardPageInner() {
 
   const handleRangeChange = useCallback(
     (next: OverviewRange) => {
-      setSelectedYear(null)
       setSelectedMonth(null)
       const params = new URLSearchParams(searchParams.toString())
       params.set('range', String(next))
@@ -130,18 +131,13 @@ function DashboardPageInner() {
     [router, searchParams],
   )
 
-  const rawData = overview?.days === effectiveRange ? overview : null
+  const rawData = overview?.days === rpcDays ? overview : null
   const data = useMemo(() => {
     if (!rawData) return null
-    if (selectedYear == null && selectedMonth == null) return rawData
-    const targetYear = selectedYear ?? new Date(now).getFullYear()
+    if (selectedMonth == null) return rawData
     const filteredSeries = rawData.volume.series.filter((p) => {
       const d = bucketDate(p.t)
-      if (selectedYear != null && d.getFullYear() !== selectedYear) return false
-      if (selectedMonth != null && (d.getFullYear() !== targetYear || d.getMonth() !== selectedMonth)) {
-        return false
-      }
-      return true
+      return d.getMonth() === selectedMonth
     })
     return {
       ...rawData,
@@ -150,7 +146,7 @@ function DashboardPageInner() {
         series: filteredSeries,
       },
     }
-  }, [rawData, selectedYear, selectedMonth, now])
+  }, [rawData, selectedMonth])
 
   const onlineCount = useMemo(
     () =>
@@ -168,23 +164,35 @@ function DashboardPageInner() {
     [activity],
   )
 
+  if (isOneYear) {
+    return (
+      <div className="space-y-4">
+        <OverviewHeader
+          data={data}
+          now={now}
+          name={profile?.full_name ?? null}
+          range={range}
+          onRangeChange={handleRangeChange}
+          selectedMonth={selectedMonth}
+          onMonthChange={setSelectedMonth}
+        />
+        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
+          <p className="text-sm text-muted-foreground">No data up to one year yet.</p>
+          <Button variant="outline" size="sm" onClick={() => handleRangeChange(30)}>
+            View last 30 days
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   if (failed && !data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
-        <p className="text-sm text-muted-foreground">
-          {effectiveRange === 365 ? 'No data up to one year yet.' : t('loadFailed')}
-        </p>
-        <div className="flex items-center gap-2">
-          {effectiveRange === 365 ? (
-            <Button variant="outline" size="sm" onClick={() => handleRangeChange(30)}>
-              View last 30 days
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => refresh(effectiveRange)}>
-              {t('retry')}
-            </Button>
-          )}
-        </div>
+        <p className="text-sm text-muted-foreground">{t('loadFailed')}</p>
+        <Button variant="outline" size="sm" onClick={() => refresh(rpcDays)}>
+          {t('retry')}
+        </Button>
       </div>
     )
   }
@@ -195,11 +203,9 @@ function DashboardPageInner() {
         data={data}
         now={now}
         name={profile?.full_name ?? null}
-        range={effectiveRange}
+        range={selectedMonth != null ? 30 : range}
         onRangeChange={handleRangeChange}
-        selectedYear={selectedYear}
         selectedMonth={selectedMonth}
-        onYearChange={setSelectedYear}
         onMonthChange={setSelectedMonth}
       />
 

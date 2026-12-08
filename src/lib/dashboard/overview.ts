@@ -175,7 +175,7 @@ export function browserTimeZone(): string {
 
 export async function loadOverview(
   db: SupabaseClient,
-  days: OverviewRange,
+  days: OverviewRange | 90,
   timeZone: string,
 ): Promise<DashboardOverview> {
   const { data, error } = await db.rpc('dashboard_overview', { p_days: days, p_tz: timeZone })

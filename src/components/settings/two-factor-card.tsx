@@ -40,7 +40,6 @@ export function TwoFactorCard() {
   const [code, setCode] = useState('');
 
   const loadFactors = useCallback(async () => {
-    setLoading(true);
     const { data, error } = await supabase.auth.mfa.listFactors();
     setLoading(false);
     if (error) {
@@ -52,8 +51,21 @@ export function TwoFactorCard() {
   }, [supabase]);
 
   useEffect(() => {
-    loadFactors();
-  }, [loadFactors]);
+    let cancelled = false;
+    supabase.auth.mfa.listFactors().then(({ data, error }) => {
+      if (cancelled) return;
+      setLoading(false);
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      const verified = (data?.totp ?? []).find((f) => f.status === 'verified') ?? null;
+      setVerifiedFactor(verified);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase]);
 
   const handleStartEnroll = async () => {
     setBusy(true);
