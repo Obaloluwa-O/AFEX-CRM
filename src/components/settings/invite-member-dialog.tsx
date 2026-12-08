@@ -98,8 +98,12 @@ export function InviteMemberDialog({
     // but a paste can land an over-limit string into state before
     // the limit kicks in on the next keystroke — this is the safety
     // net for that path.
-    const trimmedLabel = label.trim();
-    if (trimmedLabel.length > MAX_LABEL_LEN) {
+    const trimmedEmail = label.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      toast.error('Please enter a valid email address');
+      return;
+    }
+    if (trimmedEmail.length > MAX_LABEL_LEN) {
       toast.error(t('labelTooLong', { max: MAX_LABEL_LEN }));
       return;
     }
@@ -111,7 +115,7 @@ export function InviteMemberDialog({
         body: JSON.stringify({
           role,
           expiresInDays: Number(expiry),
-          email: trimmedLabel || undefined,
+          email: trimmedEmail,
         }),
       });
 
@@ -128,12 +132,10 @@ export function InviteMemberDialog({
         emailError?: string;
       };
 
-      if (trimmedLabel) {
-        if (data.emailSent) {
-          toast.success(`Invite email sent to ${trimmedLabel}`);
-        } else if (data.emailError) {
-          toast.warning(`Invite link created, but email could not be sent: ${data.emailError}`);
-        }
+      if (data.emailSent) {
+        toast.success(`Invite email sent to ${trimmedEmail}`);
+      } else if (data.emailError) {
+        toast.warning(`Invite link created, but email could not be sent: ${data.emailError}`);
       }
 
       setResult({
@@ -317,20 +319,18 @@ export function InviteMemberDialog({
               </div>
 
               <div className="space-y-2">
-                <Label className="text-muted-foreground">
-                  Email{' '}
-                  <span className="text-xs text-muted-foreground">{t('optional')}</span>
-                </Label>
+                <Label className="text-muted-foreground">Email</Label>
                 <Input
                   type="email"
                   placeholder="teammate@afexnigeria.com"
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   maxLength={MAX_LABEL_LEN}
+                  required
                   className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
                 />
                 <p className="text-xs text-muted-foreground">
-                  If provided, we&apos;ll email them the signup invite link directly.
+                  We&apos;ll email them a signup link to create their account and join your team.
                 </p>
               </div>
             </div>
@@ -345,16 +345,16 @@ export function InviteMemberDialog({
               </Button>
               <Button
                 onClick={handleCreate}
-                disabled={submitting}
+                disabled={submitting || !label.trim()}
                 className="bg-primary hover:bg-primary/90 text-primary-foreground"
               >
                 {submitting ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    {t('creating')}
+                    Sending…
                   </>
                 ) : (
-                  t('generateLink')
+                  'Send'
                 )}
               </Button>
             </DialogFooter>

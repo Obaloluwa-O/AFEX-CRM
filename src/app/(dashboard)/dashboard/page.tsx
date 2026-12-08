@@ -171,10 +171,20 @@ function DashboardPageInner() {
   if (failed && !data) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border py-16 text-center">
-        <p className="text-sm text-muted-foreground">{t('loadFailed')}</p>
-        <Button variant="outline" size="sm" onClick={() => refresh(range)}>
-          {t('retry')}
-        </Button>
+        <p className="text-sm text-muted-foreground">
+          {effectiveRange === 365 ? 'No data up to one year yet.' : t('loadFailed')}
+        </p>
+        <div className="flex items-center gap-2">
+          {effectiveRange === 365 ? (
+            <Button variant="outline" size="sm" onClick={() => handleRangeChange(30)}>
+              View last 30 days
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => refresh(effectiveRange)}>
+              {t('retry')}
+            </Button>
+          )}
+        </div>
       </div>
     )
   }

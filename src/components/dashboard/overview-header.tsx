@@ -46,19 +46,11 @@ function partOfDay(date: Date): 'morning' | 'afternoon' | 'evening' {
 }
 
 const MONTHS = [
-  { value: '0', label: 'Jan' },
-  { value: '1', label: 'Feb' },
-  { value: '2', label: 'Mar' },
-  { value: '3', label: 'Apr' },
-  { value: '4', label: 'May' },
-  { value: '5', label: 'Jun' },
-  { value: '6', label: 'Jul' },
-  { value: '7', label: 'Aug' },
-  { value: '8', label: 'Sep' },
-  { value: '9', label: 'Oct' },
   { value: '10', label: 'Nov' },
   { value: '11', label: 'Dec' },
 ] as const
+
+const MIN_YEAR = 2026
 
 export function OverviewHeader({
   data,
@@ -132,8 +124,12 @@ export function OverviewHeader({
           value={selectedMonth != null ? String(selectedMonth) : 'all'}
           onValueChange={(v) => onMonthChange(v === 'all' ? null : Number(v))}
         >
-          <SelectTrigger className="h-8 w-[110px] text-xs">
-            <SelectValue placeholder="Month" />
+          <SelectTrigger className="h-8 w-[115px] text-xs">
+            <SelectValue>
+              {selectedMonth != null
+                ? MONTHS.find((m) => Number(m.value) === selectedMonth)?.label ?? 'Month'
+                : 'All months'}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All months</SelectItem>
@@ -148,19 +144,21 @@ export function OverviewHeader({
           value={selectedYear != null ? String(selectedYear) : 'all'}
           onValueChange={(v) => onYearChange(v === 'all' ? null : Number(v))}
         >
-          <SelectTrigger className="h-8 w-[95px] text-xs">
-            <SelectValue placeholder="Year" />
+          <SelectTrigger className="h-8 w-[100px] text-xs">
+            <SelectValue>
+              {selectedYear != null ? String(selectedYear) : 'All years'}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All years</SelectItem>
-            {[0, 1, 2].map((offset) => {
-              const y = new Date(now).getFullYear() - offset
-              return (
-                <SelectItem key={y} value={String(y)}>
-                  {y}
-                </SelectItem>
-              )
-            })}
+            {Array.from(
+              { length: Math.max(1, new Date(now).getFullYear() - MIN_YEAR + 1) },
+              (_, i) => MIN_YEAR + i,
+            ).map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <DropdownMenu>
