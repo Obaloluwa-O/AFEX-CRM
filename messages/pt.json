@@ -1196,7 +1196,8 @@
         "wait": "Aguardar",
         "condition": "Condição (Se/Senão)",
         "send_webhook": "Enviar webhook",
-        "close_conversation": "Fechar conversa"
+        "close_conversation": "Fechar conversa",
+        "assign_entity": "Atribuir entidade"
       },
       "triggers": {
         "new_message_received": {
@@ -1346,7 +1347,8 @@
         "matchExact": "Exata",
         "waitForReply": "Aguardar resposta antes de continuar",
         "waitForReplyHint": "Pausa aqui até o cliente tocar em um botão ou responder (até 24h). As etapas seguintes, incluindo Se/Senão no conteúdo da mensagem, usam essa resposta.",
-        "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária."
+        "closeConversationHint": "Define o status da conversa como \"fechada\". Nenhuma configuração necessária.",
+        "entityLabel": "Entidade"
       },
       "preview": {
         "noText": "sem texto ainda",
@@ -1361,6 +1363,11 @@
         },
         "when": "quando {subject}",
         "noUrl": "sem URL"
+      },
+      "entities": {
+        "select": "Selecione uma entidade…",
+        "placeholder": "ID da entidade",
+        "unknown": "{id} (entidade desconhecida)"
       }
     }
   },
@@ -2686,7 +2693,9 @@
       "conversationNotInAccount": "a conversa não pertence a esta conta",
       "noContactForConversation": "não foi possível identificar a conversa: sem contato",
       "noConversation": "não é possível enviar: o contato não tem uma conversa existente",
-      "tagAddedNoConversation": "a automação tag_added não pode enviar: o contato não tem uma conversa existente"
+      "tagAddedNoConversation": "a automação tag_added não pode enviar: o contato não tem uma conversa existente",
+      "needsContactAndEntity": "{step} precisa de contato + entity_id",
+      "entityNotInAccount": "entity {entityId} not found in account"
     }
   },
   "Validation": {
@@ -2774,7 +2783,8 @@
       "matchTypeInvalid": "o tipo de correspondência deve ser \"exact\", \"contains\" ou \"word\"",
       "scheduleRequired": "o agendamento é obrigatório",
       "replyIdRequired": "é necessário pelo menos um ID de resposta",
-      "replyIdsEmpty": "os IDs de resposta não podem ser vazios"
+      "replyIdsEmpty": "os IDs de resposta não podem ser vazios",
+      "entityRequired": "entidade é obrigatória"
     },
     "templates": {
       "nameRequired": "O nome do modelo é obrigatório.",

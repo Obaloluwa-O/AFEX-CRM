@@ -512,6 +512,7 @@ export type AutomationStepType =
   | 'send_template'
   | 'add_tag'
   | 'remove_tag'
+  | 'assign_entity'
   | 'assign_conversation'
   | 'update_contact_field'
   | 'create_deal'
@@ -589,6 +590,10 @@ export interface TagStepConfig {
   tag_id: string;
 }
 
+export interface AssignEntityStepConfig {
+  entity_id: string;
+}
+
 export interface AssignConversationStepConfig {
   mode: 'specific' | 'round_robin';
   agent_id?: string;
@@ -646,6 +651,7 @@ export type AutomationStepConfig =
   | SendListStepConfig
   | SendTemplateStepConfig
   | TagStepConfig
+  | AssignEntityStepConfig
   | AssignConversationStepConfig
   | UpdateContactFieldStepConfig
   | CreateDealStepConfig

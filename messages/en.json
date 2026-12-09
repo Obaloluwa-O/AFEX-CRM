@@ -1190,6 +1190,7 @@
         "send_template": "Send Template",
         "add_tag": "Add Tag",
         "remove_tag": "Remove Tag",
+        "assign_entity": "Assign Entity",
         "assign_conversation": "Assign Conversation",
         "update_contact_field": "Update Contact Field",
         "create_deal": "Create Deal",
@@ -1259,6 +1260,11 @@
         "placeholder": "Tag id",
         "unknown": "{id} (unknown tag)"
       },
+      "entities": {
+        "select": "Select an entity…",
+        "placeholder": "Entity id",
+        "unknown": "{id} (unknown entity)"
+      },
       "fields": {
         "name": "Name",
         "email": "Email",
@@ -1305,6 +1311,7 @@
         "messageText": "Message text",
         "placeholderMessageText": "Hi! Thanks for reaching out…",
         "tagLabel": "Tag",
+        "entityLabel": "Entity",
         "modeLabel": "Mode",
         "modes": {
           "round_robin": "Round-robin",
@@ -2673,6 +2680,8 @@
       "emptyText": "send_message has empty text",
       "needsTemplateName": "send_template needs template_name",
       "needsContactAndTag": "{step} needs contact + tag_id",
+      "needsContactAndEntity": "{step} needs contact + entity_id",
+      "entityNotInAccount": "entity {entityId} not found in account",
       "needsPipelineStage": "create_deal needs pipeline + stage",
       "needsUrl": "send_webhook needs url",
       "pausedWhileWaitingForReply": "automation paused while waiting for reply",
@@ -2753,6 +2762,7 @@
       "messageTextRequired": "message text is required",
       "templateNameRequired": "template name is required",
       "tagRequired": "tag is required",
+      "entityRequired": "entity is required",
       "agentRequired": "agent is required when mode is \"specific\"",
       "fieldNameRequired": "field name is required",
       "fieldValueRequired": "field value is required",

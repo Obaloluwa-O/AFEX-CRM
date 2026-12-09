@@ -1196,7 +1196,8 @@
         "wait": "Esperar",
         "condition": "Condición (Si/Si no)",
         "send_webhook": "Enviar webhook",
-        "close_conversation": "Cerrar conversación"
+        "close_conversation": "Cerrar conversación",
+        "assign_entity": "Asignar entidad"
       },
       "triggers": {
         "new_message_received": {
@@ -1346,7 +1347,8 @@
         "matchExact": "Exacta",
         "waitForReply": "Esperar respuesta antes de continuar",
         "waitForReplyHint": "Se detiene aquí hasta que el cliente toque un botón o responda (hasta 24 h). Los pasos siguientes, incluido Si/Si no sobre el contenido del mensaje, usan esa respuesta.",
-        "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración."
+        "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración.",
+        "entityLabel": "Entidad"
       },
       "preview": {
         "noText": "sin texto aún",
@@ -1361,6 +1363,11 @@
         },
         "when": "cuando {subject}",
         "noUrl": "sin URL"
+      },
+      "entities": {
+        "select": "Selecciona una entidad…",
+        "placeholder": "ID de entidad",
+        "unknown": "{id} (entidad desconocida)"
       }
     }
   },
@@ -2686,7 +2693,9 @@
       "conversationNotInAccount": "la conversación no pertenece a esta cuenta",
       "noContactForConversation": "no se pudo resolver la conversación: sin contacto",
       "noConversation": "no se puede enviar: el contacto no tiene una conversación existente",
-      "tagAddedNoConversation": "la automatización tag_added no puede enviar: el contacto no tiene una conversación existente"
+      "tagAddedNoConversation": "la automatización tag_added no puede enviar: el contacto no tiene una conversación existente",
+      "needsContactAndEntity": "{step} requiere contacto + entity_id",
+      "entityNotInAccount": "entity {entityId} not found in account"
     }
   },
   "Validation": {
@@ -2774,7 +2783,8 @@
       "matchTypeInvalid": "el tipo de coincidencia debe ser \"exact\", \"contains\" o \"word\"",
       "scheduleRequired": "la programación es obligatoria",
       "replyIdRequired": "se requiere al menos un ID de respuesta",
-      "replyIdsEmpty": "los IDs de respuesta no pueden estar vacíos"
+      "replyIdsEmpty": "los IDs de respuesta no pueden estar vacíos",
+      "entityRequired": "la entidad es obligatoria"
     },
     "templates": {
       "nameRequired": "El nombre de la plantilla es obligatorio.",

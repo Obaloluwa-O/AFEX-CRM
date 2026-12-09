@@ -13,6 +13,7 @@ import type {
   SendTemplateStepConfig,
   SendWebhookStepConfig,
   TagStepConfig,
+  AssignEntityStepConfig,
   UpdateContactFieldStepConfig,
   WaitStepConfig,
   CreateDealStepConfig,
@@ -855,6 +856,31 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
         .eq('contact_id', args.contactId)
         .eq('tag_id', cfg.tag_id)
       return `tag ${cfg.tag_id} removed`
+    }
+
+    case 'assign_entity': {
+      const cfg = step.step_config as AssignEntityStepConfig
+      if (!args.contactId || !cfg.entity_id) {
+        throw new Error(tErr('needsContactAndEntity', { step: 'assign_entity' }))
+      }
+      // Defense in depth: the service-role client bypasses RLS, so confirm
+      // the entity belongs to this account before writing.
+      const { data: entity } = await db
+        .from('entities')
+        .select('id, name')
+        .eq('id', cfg.entity_id)
+        .eq('account_id', args.automation.account_id)
+        .maybeSingle()
+      if (!entity) {
+        throw new Error(tErr('entityNotInAccount', { entityId: cfg.entity_id }))
+      }
+      const { error } = await db
+        .from('contacts')
+        .update({ entity_id: cfg.entity_id, updated_at: new Date().toISOString() })
+        .eq('id', args.contactId)
+        .eq('account_id', args.automation.account_id)
+      if (error) throw error
+      return `entity ${entity.name} (${cfg.entity_id}) assigned`
     }
 
     case 'assign_conversation': {

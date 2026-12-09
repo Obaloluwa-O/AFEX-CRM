@@ -109,6 +109,19 @@ describe("validateStepsForActivation", () => {
     ]);
   });
 
+  it("requires entity_id on assign_entity", () => {
+    const missing = validateStepsForActivation([
+      { step_type: "assign_entity", step_config: {} },
+    ]);
+    expect(missing.map((i) => i.path)).toEqual(["steps[0].entity_id"]);
+    expect(missing[0].message).toBe("entity is required");
+
+    const ok = validateStepsForActivation([
+      { step_type: "assign_entity", step_config: { entity_id: "ent-1" } },
+    ]);
+    expect(ok).toEqual([]);
+  });
+
   it("flags create_deal when required fields are missing", () => {
     const issues = validateStepsForActivation([
       { step_type: "create_deal", step_config: {} },

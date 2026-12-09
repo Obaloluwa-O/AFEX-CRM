@@ -33,6 +33,7 @@ import {
   ArrowUp,
   MousePointerClick,
   List,
+  Building2,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -50,6 +51,7 @@ import type {
   AutomationStepType,
   AutomationTriggerType,
   CustomField,
+  Entity,
   InteractiveMessagePayload,
   KeywordMatchTriggerConfig,
   MessageTemplate,
@@ -127,6 +129,7 @@ const STEP_META: Record<AutomationStepType, StepMeta> = {
   send_template: { label: "send_template", icon: FileText, border: "border-l-primary" },
   add_tag: { label: "add_tag", icon: Tag, border: "border-l-primary" },
   remove_tag: { label: "remove_tag", icon: TagIcon, border: "border-l-primary" },
+  assign_entity: { label: "assign_entity", icon: Building2, border: "border-l-primary" },
   assign_conversation: { label: "assign_conversation", icon: UserCheck, border: "border-l-primary" },
   update_contact_field: { label: "update_contact_field", icon: PencilLine, border: "border-l-primary" },
   create_deal: { label: "create_deal", icon: Briefcase, border: "border-l-primary" },
@@ -143,6 +146,7 @@ const ADDABLE_STEPS: AutomationStepType[] = [
   "send_template",
   "add_tag",
   "remove_tag",
+  "assign_entity",
   "assign_conversation",
   "update_contact_field",
   "create_deal",
@@ -203,6 +207,8 @@ function blankConfig(type: AutomationStepType): Record<string, unknown> {
     case "add_tag":
     case "remove_tag":
       return { tag_id: "" }
+    case "assign_entity":
+      return { entity_id: "" }
     case "assign_conversation":
       return { mode: "round_robin" }
     case "update_contact_field":
@@ -234,6 +240,7 @@ function blankConfig(type: AutomationStepType): Record<string, unknown> {
 
 interface AutomationResources {
   tags: TagRecord[]
+  entities: Entity[]
   members: AccountMember[]
   templates: MessageTemplate[]
   customFields: CustomField[]
@@ -255,6 +262,7 @@ interface PipelineStageOption {
 
 const ResourcesContext = createContext<AutomationResources>({
   tags: [],
+  entities: [],
   members: [],
   templates: [],
   customFields: [],
@@ -268,6 +276,7 @@ function useResources(): AutomationResources {
 
 function ResourcesProvider({ children }: { children: ReactNode }) {
   const [tags, setTags] = useState<TagRecord[]>([])
+  const [entities, setEntities] = useState<Entity[]>([])
   const [members, setMembers] = useState<AccountMember[]>([])
   const [templates, setTemplates] = useState<MessageTemplate[]>([])
   const [customFields, setCustomFields] = useState<CustomField[]>([])
@@ -283,23 +292,36 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
     // actually be sent (anything else 400s at send time), matching the
     // broadcast picker.
     void (async () => {
-      const [tagsRes, templatesRes, customFieldsRes, pipelinesRes, stagesRes] =
-        await Promise.all([
-          supabase.from("tags").select("*").order("name"),
-          supabase
-            .from("message_templates")
-            .select("*")
-            .eq("status", "APPROVED")
-            .order("name"),
-          supabase.from("custom_fields").select("*").order("field_name"),
-          supabase.from("pipelines").select("id, name").order("name"),
-          supabase
-            .from("pipeline_stages")
-            .select("id, name, pipeline_id, position")
-            .order("position"),
-        ])
+      const [
+        tagsRes,
+        entitiesRes,
+        templatesRes,
+        customFieldsRes,
+        pipelinesRes,
+        stagesRes,
+      ] = await Promise.all([
+        supabase.from("tags").select("*").order("name"),
+        supabase
+          .from("entities")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: true })
+          .order("id"),
+        supabase
+          .from("message_templates")
+          .select("*")
+          .eq("status", "APPROVED")
+          .order("name"),
+        supabase.from("custom_fields").select("*").order("field_name"),
+        supabase.from("pipelines").select("id, name").order("name"),
+        supabase
+          .from("pipeline_stages")
+          .select("id, name, pipeline_id, position")
+          .order("position"),
+      ])
       if (cancelled) return
       setTags((tagsRes.data as TagRecord[] | null) ?? [])
+      setEntities((entitiesRes.data as Entity[] | null) ?? [])
       setTemplates((templatesRes.data as MessageTemplate[] | null) ?? [])
       setCustomFields((customFieldsRes.data as CustomField[] | null) ?? [])
       setPipelines((pipelinesRes.data as PipelineOption[] | null) ?? [])
@@ -327,7 +349,7 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
 
   return (
     <ResourcesContext.Provider
-      value={{ tags, members, templates, customFields, pipelines, stages }}
+      value={{ tags, entities, members, templates, customFields, pipelines, stages }}
     >
       {children}
     </ResourcesContext.Provider>
@@ -382,6 +404,57 @@ function TagSelect({
             existing automation doesn't silently drop it. */}
         {value && !selected && (
           <option value={value}>{t("tags.unknown", { id: value })}</option>
+        )}
+      </select>
+    </div>
+  )
+}
+
+/** Entity dropdown by name + color (and menu number), storing the entity's id.
+ *  Falls back to a raw id input when no entities exist yet. */
+function EntitySelect({
+  value,
+  onChange,
+  t,
+}: {
+  value: string
+  onChange: (v: string) => void
+  t: ReturnType<typeof useTranslations>
+}) {
+  const { entities } = useResources()
+  if (entities.length === 0) {
+    return (
+      <Input
+        placeholder={t("entities.placeholder")}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="bg-muted text-foreground"
+      />
+    )
+  }
+  const selected = entities.find((e) => e.id === value)
+  return (
+    <div className="flex items-center gap-2">
+      <span
+        className="h-3 w-3 shrink-0 rounded-full border border-border"
+        style={{ backgroundColor: selected?.color ?? "transparent" }}
+        aria-hidden
+      />
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={SELECT_CLASS}
+      >
+        <option value="">{t("entities.select")}</option>
+        {entities.map((ent) => (
+          <option key={ent.id} value={ent.id}>
+            {ent.menu_number != null ? `#${ent.menu_number} · ${ent.name}` : ent.name}
+          </option>
+        ))}
+        {/* Preserve a saved entity that's since been deleted so editing an
+            existing automation doesn't silently drop it. */}
+        {value && !selected && (
+          <option value={value}>{t("entities.unknown", { id: value })}</option>
         )}
       </select>
     </div>
@@ -1464,6 +1537,16 @@ function StepEditor({
           <TagSelect
             value={(cfg.tag_id as string) ?? ""}
             onChange={(v) => set({ tag_id: v })}
+            t={t}
+          />
+        </FieldBlock>
+      )
+    case "assign_entity":
+      return (
+        <FieldBlock label={t("config.entityLabel")}>
+          <EntitySelect
+            value={(cfg.entity_id as string) ?? ""}
+            onChange={(v) => set({ entity_id: v })}
             t={t}
           />
         </FieldBlock>

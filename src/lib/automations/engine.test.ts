@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
   state: {
     owned: null as { id: string } | null,
     ownedCustomField: null as { id: string } | null,
+    ownedEntity: null as { id: string; name: string } | null,
     /** Row the account-scoped `conversations` lookup resolves. */
     ownedConversation: null as { id: string } | null,
     automations: [] as Record<string, unknown>[],
@@ -87,6 +88,10 @@ vi.mock("./admin-client", () => {
     if (table === "custom_fields") {
       // account-scoped ownership lookup for a custom field definition
       return { data: state.ownedCustomField, error: null };
+    }
+    if (table === "entities") {
+      // account-scoped ownership lookup for an entity
+      return { data: state.ownedEntity, error: null };
     }
     if (table === "contact_custom_values") {
       if (type === "upsert") {
@@ -187,6 +192,7 @@ const ACCOUNT = "acct-1";
 beforeEach(() => {
   h.state.owned = null;
   h.state.ownedCustomField = null;
+  h.state.ownedEntity = null;
   h.state.ownedConversation = null;
   h.state.automations = [];
   h.state.steps = [];
@@ -256,6 +262,66 @@ describe("runAutomationsForTrigger — tenant isolation", () => {
     expect(h.state.fromCalls).toContain("conversations");
     expect(h.state.fromCalls).not.toContain("automations");
     expect(h.state.updateCalls).toHaveLength(0);
+  });
+
+  it("assign_entity updates the contact's entity_id when the entity belongs to the account", async () => {
+    h.state.owned = { id: "c1" };
+    h.state.ownedEntity = { id: "ent-1", name: "AFTL" };
+    h.state.automations = [automationWithUpdateStep()];
+    h.state.steps = [
+      {
+        id: "s1",
+        automation_id: "a1",
+        step_type: "assign_entity",
+        position: 0,
+        parent_step_id: null,
+        step_config: { entity_id: "ent-1" },
+      },
+    ];
+
+    await runAutomationsForTrigger({
+      accountId: ACCOUNT,
+      triggerType: "new_message_received",
+      contactId: "c1",
+      context: { message_text: "1" },
+    });
+
+    expect(h.state.fromCalls).toContain("entities");
+    expect(h.state.updateCalls).toHaveLength(1);
+    expect(h.state.updateCalls[0]).toEqual({
+      table: "contacts",
+      filters: [
+        ["eq", "id", "c1"],
+        ["eq", "account_id", ACCOUNT],
+      ],
+    });
+  });
+
+  it("assign_entity fails without updating contact when the entity does not belong to the account", async () => {
+    h.state.owned = { id: "c1" };
+    h.state.ownedEntity = null;
+    h.state.automations = [automationWithUpdateStep()];
+    h.state.steps = [
+      {
+        id: "s1",
+        automation_id: "a1",
+        step_type: "assign_entity",
+        position: 0,
+        parent_step_id: null,
+        step_config: { entity_id: "foreign-ent" },
+      },
+    ];
+
+    await runAutomationsForTrigger({
+      accountId: ACCOUNT,
+      triggerType: "new_message_received",
+      contactId: "c1",
+      context: { message_text: "1" },
+    });
+
+    expect(h.state.fromCalls).toContain("entities");
+    expect(h.state.updateCalls).toHaveLength(0);
+    expect(h.state.logUpdates.at(-1)?.status).toBe("failed");
   });
 
   it("proceeds when the conversation belongs to the account", async () => {

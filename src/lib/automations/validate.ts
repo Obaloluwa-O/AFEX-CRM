@@ -84,6 +84,11 @@ function validateOne(step: StepLike, path: string, issues: ValidationIssue[]): v
         issues.push({ path: `${path}.tag_id`, message: t('tagRequired') })
       }
       break
+    case 'assign_entity':
+      if (!nonEmpty(c.entity_id)) {
+        issues.push({ path: `${path}.entity_id`, message: t('entityRequired') })
+      }
+      break
     case 'assign_conversation':
       if (c.mode === 'specific' && !nonEmpty(c.agent_id)) {
         issues.push({
