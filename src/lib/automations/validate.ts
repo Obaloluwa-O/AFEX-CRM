@@ -79,6 +79,19 @@ function validateOne(step: StepLike, path: string, issues: ValidationIssue[]): v
       }
       break
     case 'add_tag':
+      if (c.mode === 'match_reply') {
+        if (
+          c.aliases !== undefined &&
+          (typeof c.aliases !== 'object' || c.aliases === null || Array.isArray(c.aliases))
+        ) {
+          issues.push({ path: `${path}.aliases`, message: t('tagAliasesInvalid') })
+        }
+        break
+      }
+      if (!nonEmpty(c.tag_id)) {
+        issues.push({ path: `${path}.tag_id`, message: t('tagRequired') })
+      }
+      break
     case 'remove_tag':
       if (!nonEmpty(c.tag_id)) {
         issues.push({ path: `${path}.tag_id`, message: t('tagRequired') })

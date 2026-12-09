@@ -1348,7 +1348,22 @@
         "waitForReply": "계속하기 전에 답장 기다리기",
         "waitForReplyHint": "고객이 버튼을 누르거나 답장할 때까지 여기서 멈춥니다(최대 24시간). 이후 단계(메시지 내용 조건 포함)는 그 답장을 사용합니다.",
         "closeConversationHint": "대화 상태를 \"닫힘\"으로 설정합니다. 추가 설정이 필요 없습니다.",
-        "entityLabel": "엔티티"
+        "entityLabel": "엔티티",
+        "tagModes": {
+          "fixed": "Fixed tag",
+          "match_reply": "Match from customer's reply"
+        },
+        "tagPrefixLabel": "Tag prefix / group",
+        "placeholderTagPrefix": "State: ",
+        "tagPrefixHint": "Only existing tags starting with this prefix are candidates. Leave empty to match against all tags.",
+        "tagAliasesLabel": "Aliases (JSON map)",
+        "placeholderTagAliases": "{\"abuja\": \"FCT\", \"fct\": \"FCT\", \"akwa-ibom\": \"Akwa Ibom\"}",
+        "tagAliasesHint": "Optional map of alternate spellings or names to a candidate tag name.",
+        "tagAliasesInvalidJson": "Aliases must be a valid JSON object mapping strings to tag names.",
+        "fallbackTagLabel": "Fallback tag (after 2nd failed match)",
+        "fallbackTagHint": "Optional. Defaults to an existing \"Needs state\" tag if present.",
+        "retryPromptLabel": "Retry prompt (sent once on first mismatch)",
+        "placeholderRetryPrompt": "Sorry, I didn't catch that. Please type your state, e.g. Kaduna."
       },
       "preview": {
         "noText": "아직 텍스트 없음",
@@ -1362,7 +1377,9 @@
           "days": "일"
         },
         "when": "{subject} 조건",
-        "noUrl": "URL 없음"
+        "noUrl": "URL 없음",
+        "matchTag": "match from customer's reply",
+        "matchTagWithPrefix": "match {prefix} from reply"
       },
       "entities": {
         "select": "엔티티 선택…",
@@ -2784,7 +2801,8 @@
       "scheduleRequired": "일정은 필수입니다",
       "replyIdRequired": "응답 ID가 하나 이상 필요합니다",
       "replyIdsEmpty": "응답 ID는 빈 문자열일 수 없습니다",
-      "entityRequired": "엔티티는 필수입니다"
+      "entityRequired": "엔티티는 필수입니다",
+      "tagAliasesInvalid": "tag aliases must be a key-value map"
     },
     "templates": {
       "nameRequired": "템플릿 이름은 필수입니다.",

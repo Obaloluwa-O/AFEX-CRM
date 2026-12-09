@@ -92,6 +92,25 @@ describe("validateStepsForActivation", () => {
     );
   });
 
+  it("validates add_tag tag_id only in fixed mode, and aliases shape in match_reply mode", () => {
+    expect(
+      validateStepsForActivation([
+        {
+          step_type: "add_tag",
+          step_config: { mode: "match_reply", tag_prefix: "State: " },
+        },
+      ]),
+    ).toEqual([]);
+
+    const badAliases = validateStepsForActivation([
+      {
+        step_type: "add_tag",
+        step_config: { mode: "match_reply", aliases: ["abuja"] },
+      },
+    ]);
+    expect(badAliases.map((i) => i.path)).toEqual(["steps[0].aliases"]);
+  });
+
   it("validates assign_conversation only when mode is 'specific'", () => {
     const roundRobinNoAgent = validateStepsForActivation([
       {

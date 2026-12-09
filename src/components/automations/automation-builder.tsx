@@ -359,6 +359,59 @@ function ResourcesProvider({ children }: { children: ReactNode }) {
 const SELECT_CLASS =
   "w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground focus:border-primary focus:outline-none"
 
+function TagAliasesInput({
+  value,
+  onChange,
+  placeholder,
+  invalidMessage,
+}: {
+  value: Record<string, string> | undefined
+  onChange: (aliases: Record<string, string> | undefined) => void
+  placeholder: string
+  invalidMessage: string
+}) {
+  const [raw, setRaw] = useState(() =>
+    value && Object.keys(value).length > 0 ? JSON.stringify(value, null, 2) : "",
+  )
+  const [invalid, setInvalid] = useState(false)
+
+  return (
+    <>
+      <Textarea
+        value={raw}
+        onChange={(e) => {
+          const next = e.target.value
+          setRaw(next)
+          const trimmed = next.trim()
+          if (!trimmed) {
+            setInvalid(false)
+            onChange(undefined)
+            return
+          }
+          try {
+            const parsed: unknown = JSON.parse(trimmed)
+            if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+              const clean: Record<string, string> = {}
+              for (const [k, v] of Object.entries(parsed)) {
+                if (typeof v === "string") clean[k] = v
+              }
+              setInvalid(false)
+              onChange(clean)
+              return
+            }
+          } catch {
+            // handled below
+          }
+          setInvalid(true)
+        }}
+        placeholder={placeholder}
+        className="min-h-20 bg-muted font-mono text-xs text-foreground"
+      />
+      {invalid && <p className="mt-1 text-[11px] text-destructive">{invalidMessage}</p>}
+    </>
+  )
+}
+
 /** Tag dropdown by name + color, storing the tag's id. Falls back to a
  *  raw id input when no tags exist yet. */
 function TagSelect({
@@ -1475,14 +1528,30 @@ function StepEditor({
   switch (step.step_type) {
     case "send_message":
       return (
-        <FieldBlock label={t("config.messageText")}>
-          <Textarea
-            value={(cfg.text as string) ?? ""}
-            onChange={(e) => set({ text: e.target.value })}
-            placeholder={t("config.placeholderMessageText")}
-            className="min-h-24 bg-muted text-foreground"
-          />
-        </FieldBlock>
+        <>
+          <FieldBlock label={t("config.messageText")}>
+            <Textarea
+              value={(cfg.text as string) ?? ""}
+              onChange={(e) => set({ text: e.target.value })}
+              placeholder={t("config.placeholderMessageText")}
+              className="min-h-24 bg-muted text-foreground"
+            />
+          </FieldBlock>
+          <label className="flex items-start gap-2 text-xs text-foreground">
+            <input
+              type="checkbox"
+              checked={cfg.wait_for_reply === true}
+              onChange={(e) => set({ wait_for_reply: e.target.checked })}
+              className="mt-0.5 h-3.5 w-3.5 accent-primary"
+            />
+            <span>
+              {t("config.waitForReply")}
+              <span className="block text-muted-foreground">
+                {t("config.waitForReplyHint")}
+              </span>
+            </span>
+          </label>
+        </>
       )
     case "send_buttons":
     case "send_list":
@@ -1530,7 +1599,79 @@ function StepEditor({
           t={t}
         />
       )
-    case "add_tag":
+    case "add_tag": {
+      const mode = (cfg.mode as string) === "match_reply" ? "match_reply" : "fixed"
+      return (
+        <>
+          <FieldBlock label={t("config.modeLabel")}>
+            <select
+              value={mode}
+              onChange={(e) => set({ mode: e.target.value })}
+              className="w-full rounded-md border border-border bg-muted px-2 py-1.5 text-sm text-foreground"
+            >
+              <option value="fixed">{t("config.tagModes.fixed")}</option>
+              <option value="match_reply">{t("config.tagModes.match_reply")}</option>
+            </select>
+          </FieldBlock>
+          {mode === "fixed" ? (
+            <FieldBlock label={t("config.tagLabel")}>
+              <TagSelect
+                value={(cfg.tag_id as string) ?? ""}
+                onChange={(v) => set({ tag_id: v })}
+                t={t}
+              />
+            </FieldBlock>
+          ) : (
+            <>
+              <FieldBlock label={t("config.tagPrefixLabel")}>
+                <Input
+                  value={(cfg.tag_prefix as string) ?? ""}
+                  onChange={(e) => set({ tag_prefix: e.target.value })}
+                  placeholder={t("config.placeholderTagPrefix")}
+                  className="bg-muted text-foreground"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {t("config.tagPrefixHint")}
+                </p>
+              </FieldBlock>
+              <FieldBlock label={t("config.tagAliasesLabel")}>
+                <TagAliasesInput
+                  value={
+                    cfg.aliases && typeof cfg.aliases === "object" && !Array.isArray(cfg.aliases)
+                      ? (cfg.aliases as Record<string, string>)
+                      : undefined
+                  }
+                  onChange={(aliases) => set({ aliases })}
+                  placeholder={t("config.placeholderTagAliases")}
+                  invalidMessage={t("config.tagAliasesInvalidJson")}
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {t("config.tagAliasesHint")}
+                </p>
+              </FieldBlock>
+              <FieldBlock label={t("config.fallbackTagLabel")}>
+                <TagSelect
+                  value={(cfg.fallback_tag_id as string) ?? ""}
+                  onChange={(v) => set({ fallback_tag_id: v })}
+                  t={t}
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {t("config.fallbackTagHint")}
+                </p>
+              </FieldBlock>
+              <FieldBlock label={t("config.retryPromptLabel")}>
+                <Input
+                  value={(cfg.retry_prompt as string) ?? ""}
+                  onChange={(e) => set({ retry_prompt: e.target.value })}
+                  placeholder={t("config.placeholderRetryPrompt")}
+                  className="bg-muted text-foreground"
+                />
+              </FieldBlock>
+            </>
+          )}
+        </>
+      )
+    }
     case "remove_tag":
       return (
         <FieldBlock label={t("config.tagLabel")}>
@@ -1698,8 +1839,20 @@ function previewFor(
   t: ReturnType<typeof useTranslations>,
 ): string {
   switch (step.step_type) {
-    case "send_message":
-      return (step.step_config.text as string) || t("preview.noText")
+    case "send_message": {
+      const preview = (step.step_config.text as string) || t("preview.noText")
+      return step.step_config.wait_for_reply
+        ? t("preview.withWaitForReply", { preview })
+        : preview
+    }
+    case "add_tag":
+      if (step.step_config.mode === "match_reply") {
+        const prefix = (step.step_config.tag_prefix as string | undefined)?.trim()
+        return prefix
+          ? t("preview.matchTagWithPrefix", { prefix })
+          : t("preview.matchTag")
+      }
+      return ""
     case "send_buttons":
     case "send_list": {
       const preview =

@@ -1348,7 +1348,22 @@
         "waitForReply": "Esperar respuesta antes de continuar",
         "waitForReplyHint": "Se detiene aquí hasta que el cliente toque un botón o responda (hasta 24 h). Los pasos siguientes, incluido Si/Si no sobre el contenido del mensaje, usan esa respuesta.",
         "closeConversationHint": "Cambia el estado de la conversación a \"cerrada\". No requiere configuración.",
-        "entityLabel": "Entidad"
+        "entityLabel": "Entidad",
+        "tagModes": {
+          "fixed": "Fixed tag",
+          "match_reply": "Match from customer's reply"
+        },
+        "tagPrefixLabel": "Tag prefix / group",
+        "placeholderTagPrefix": "State: ",
+        "tagPrefixHint": "Only existing tags starting with this prefix are candidates. Leave empty to match against all tags.",
+        "tagAliasesLabel": "Aliases (JSON map)",
+        "placeholderTagAliases": "{\"abuja\": \"FCT\", \"fct\": \"FCT\", \"akwa-ibom\": \"Akwa Ibom\"}",
+        "tagAliasesHint": "Optional map of alternate spellings or names to a candidate tag name.",
+        "tagAliasesInvalidJson": "Aliases must be a valid JSON object mapping strings to tag names.",
+        "fallbackTagLabel": "Fallback tag (after 2nd failed match)",
+        "fallbackTagHint": "Optional. Defaults to an existing \"Needs state\" tag if present.",
+        "retryPromptLabel": "Retry prompt (sent once on first mismatch)",
+        "placeholderRetryPrompt": "Sorry, I didn't catch that. Please type your state, e.g. Kaduna."
       },
       "preview": {
         "noText": "sin texto aún",
@@ -1362,7 +1377,9 @@
           "days": "días"
         },
         "when": "cuando {subject}",
-        "noUrl": "sin URL"
+        "noUrl": "sin URL",
+        "matchTag": "match from customer's reply",
+        "matchTagWithPrefix": "match {prefix} from reply"
       },
       "entities": {
         "select": "Selecciona una entidad…",
@@ -2784,7 +2801,8 @@
       "scheduleRequired": "la programación es obligatoria",
       "replyIdRequired": "se requiere al menos un ID de respuesta",
       "replyIdsEmpty": "los IDs de respuesta no pueden estar vacíos",
-      "entityRequired": "la entidad es obligatoria"
+      "entityRequired": "la entidad es obligatoria",
+      "tagAliasesInvalid": "tag aliases must be a key-value map"
     },
     "templates": {
       "nameRequired": "El nombre de la plantilla es obligatorio.",

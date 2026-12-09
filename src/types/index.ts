@@ -562,6 +562,7 @@ export type AutomationTriggerConfig =
 
 export interface SendMessageStepConfig {
   text: string;
+  wait_for_reply?: boolean;
 }
 
 /**
@@ -586,8 +587,24 @@ export interface SendTemplateStepConfig {
   variables?: Record<string, string>;
 }
 
+export type AddTagMode = 'fixed' | 'match_reply';
+
 export interface TagStepConfig {
+  /** 'fixed' (default when omitted) or 'match_reply' (add_tag only). */
+  mode?: AddTagMode;
+  /** Fixed mode (and remove_tag): specific tag UUID. */
   tag_id: string;
+  /** Match-reply mode: only tags whose name starts with this prefix (case-insensitive)
+   *  are candidates; the prefix is stripped before matching. Empty = all tags. */
+  tag_prefix?: string;
+  /** Match-reply mode: alias map `{ [alias]: targetTagNameOrId }`, e.g.
+   *  `{ "abuja": "FCT", "fct": "FCT", "akwa-ibom": "Akwa Ibom" }`. */
+  aliases?: Record<string, string>;
+  /** Match-reply mode: optional fallback tag UUID applied after a second failed match
+   *  (defaults to finding an existing tag named "Needs state"). */
+  fallback_tag_id?: string;
+  /** Match-reply mode: optional custom prompt sent once when the first reply doesn't match. */
+  retry_prompt?: string;
 }
 
 export interface AssignEntityStepConfig {

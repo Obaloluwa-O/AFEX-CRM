@@ -20,6 +20,8 @@ const h = vi.hoisted(() => ({
     pending: [] as Record<string, unknown>[],
     pendingUpdateError: null as { message: string } | null,
     pendingInsertError: null as { message: string } | null,
+    tags: [] as { id: string; account_id: string; name: string }[],
+    contactTags: [] as { id: string; contact_id: string; tag_id: string }[],
   },
 }));
 
@@ -122,6 +124,26 @@ vi.mock("./admin-client", () => {
       const rows = state.steps
         .filter((r) => matches(r, ops.filters))
         .sort((a, b) => (a.position as number) - (b.position as number));
+      return { data: one(rows), error: null };
+    }
+    if (table === "tags") {
+      const rows = state.tags.filter((r) => matches(r, ops.filters));
+      return { data: one(rows), error: null };
+    }
+    if (table === "contact_tags") {
+      if (type === "insert") {
+        const p = ops.payload as { contact_id: string; tag_id: string };
+        const exists = state.contactTags.some(
+          (ct) => ct.contact_id === p.contact_id && ct.tag_id === p.tag_id,
+        );
+        if (exists) {
+          return { data: null, error: { code: "23505", message: "duplicate key" } };
+        }
+        const row = { id: `ct-${state.contactTags.length + 1}`, ...p };
+        state.contactTags.push(row);
+        return { data: row, error: null };
+      }
+      const rows = state.contactTags.filter((r) => matches(r, ops.filters));
       return { data: one(rows), error: null };
     }
     return { data: null, error: null };
@@ -1287,6 +1309,166 @@ describe("wait_for_reply", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it("parks send_message when wait_for_reply is true and resumes on reply", async () => {
+      h.state.steps = [
+        step("msg", "send_message", 0, { text: "What is your name?", wait_for_reply: true }),
+        step("after", "send_message", 1, say("Nice to meet you, {{ message.text }}")),
+      ];
+
+      await trigger("hi");
+      expect(sentTexts()).toEqual(["What is your name?"]);
+      expect(h.state.pending).toHaveLength(1);
+      expect(h.state.pending[0].status).toBe("awaiting_reply");
+
+      const consumed = await resumeAwaitingReply({
+        accountId: ACCOUNT,
+        contactId: "c1",
+        context: { message_text: "Ada", conversation_id: "conv1" },
+      });
+      expect(consumed).toBe(true);
+      expect(sentTexts()).toEqual(["What is your name?", "Nice to meet you, Ada"]);
+      expect(h.state.pending[0].status).toBe("done");
+    });
+
+    describe("add_tag match_reply mode", () => {
+      const CONTACT_UUID = "11111111-1111-4111-8111-111111111111";
+      const TAG_KADUNA = "22222222-2222-4222-8222-222222222222";
+      const TAG_FCT = "33333333-3333-4333-8333-333333333333";
+      const TAG_AKWA = "44444444-4444-4444-8444-444444444444";
+      const TAG_NEEDS = "55555555-5555-4555-8555-555555555555";
+      const TAG_VIP = "66666666-6666-4666-8666-666666666666";
+
+      beforeEach(() => {
+        h.state.owned = { id: CONTACT_UUID };
+        h.state.tags = [
+          { id: TAG_KADUNA, account_id: ACCOUNT, name: "State: Kaduna" },
+          { id: TAG_FCT, account_id: ACCOUNT, name: "State: FCT" },
+          { id: TAG_AKWA, account_id: ACCOUNT, name: "State: Akwa Ibom" },
+          { id: TAG_NEEDS, account_id: ACCOUNT, name: "Needs state" },
+          { id: TAG_VIP, account_id: ACCOUNT, name: "VIP" },
+        ];
+        h.state.contactTags = [];
+      });
+
+      const matchTagStep = () =>
+        step("tag1", "add_tag", 0, {
+          mode: "match_reply",
+          tag_prefix: "State: ",
+          aliases: {
+            abuja: "FCT",
+            fct: "FCT",
+            "akwa ibom": "Akwa Ibom",
+            "akwa-ibom": "Akwa Ibom",
+          },
+        });
+
+      async function triggerContact(text: string) {
+        await runAutomationsForTrigger({
+          accountId: ACCOUNT,
+          triggerType: "new_message_received",
+          contactId: CONTACT_UUID,
+          context: { message_text: text, conversation_id: "conv1" },
+        });
+      }
+
+      it("parks, matches a state inside a longer reply, adds the tag, and continues", async () => {
+        h.state.steps = [
+          matchTagStep(),
+          step("after", "send_message", 1, say("Got your state!")),
+        ];
+
+        await triggerContact("Hello");
+        expect(h.state.pending).toHaveLength(1);
+        expect(h.state.pending[0].status).toBe("awaiting_reply");
+        expect(sentTexts()).toEqual([]);
+
+        const consumed = await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "I'm in Kaduna!", conversation_id: "conv1" },
+        });
+        expect(consumed).toBe(true);
+        expect(h.state.contactTags.map((ct) => ct.tag_id)).toEqual([TAG_KADUNA]);
+        expect(sentTexts()).toEqual(["Got your state!"]);
+      });
+
+      it("matches aliases and never duplicates a tag the contact already has", async () => {
+        h.state.contactTags = [{ id: "existing", contact_id: CONTACT_UUID, tag_id: TAG_FCT }];
+        h.state.steps = [
+          matchTagStep(),
+          step("after", "send_message", 1, say("Done")),
+        ];
+
+        await triggerContact("hi");
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "Abuja", conversation_id: "conv1" },
+        });
+
+        expect(h.state.contactTags.filter((ct) => ct.tag_id === TAG_FCT)).toHaveLength(1);
+        expect(sentTexts()).toEqual(["Done"]);
+      });
+
+      it("retries once on mismatch, then adds matched tag on second reply", async () => {
+        h.state.steps = [
+          matchTagStep(),
+          step("after", "send_message", 1, say("Saved")),
+        ];
+
+        await triggerContact("hi");
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "not sure", conversation_id: "conv1" },
+        });
+
+        expect(sentTexts()).toEqual([
+          "Sorry, I didn't catch that. Please type your state, e.g. Kaduna.",
+        ]);
+        expect(h.state.contactTags).toEqual([]);
+        expect(h.state.pending[0].status).toBe("done");
+        expect(h.state.pending[1].status).toBe("awaiting_reply");
+
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "akwa-ibom", conversation_id: "conv1" },
+        });
+
+        expect(h.state.contactTags.map((ct) => ct.tag_id)).toEqual([TAG_AKWA]);
+        expect(sentTexts()).toEqual([
+          "Sorry, I didn't catch that. Please type your state, e.g. Kaduna.",
+          "Saved",
+        ]);
+      });
+
+      it('adds "Needs state" tag after a second failed match and continues', async () => {
+        h.state.steps = [
+          matchTagStep(),
+          step("after", "send_message", 1, say("Continuing")),
+        ];
+
+        await triggerContact("hi");
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "unknown 1", conversation_id: "conv1" },
+        });
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "still unknown", conversation_id: "conv1" },
+        });
+
+        expect(h.state.contactTags.map((ct) => ct.tag_id)).toEqual([TAG_NEEDS]);
+        expect(sentTexts()).toEqual([
+          "Sorry, I didn't catch that. Please type your state, e.g. Kaduna.",
+          "Continuing",
+        ]);
+      });
     });
   });
 });

@@ -27,6 +27,12 @@ import { validateInteractivePayload } from '@/lib/whatsapp/interactive'
 import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
 import { getT } from '@/lib/i18n/translate'
 import { isWithinTimeWindow } from './time-of-day'
+import {
+  DEFAULT_ADD_TAG_RETRY_PROMPT,
+  findFallbackTag,
+  matchTagFromReply,
+  type TagCandidateRecord,
+} from './tag-match'
 
 /** Step errors land in automation_logs and are shown on the logs page. */
 const tErr = getT('LibErrors.engine')
@@ -360,7 +366,10 @@ interface PendingRow {
 type ResumePoint = Pick<ExecuteArgs, 'parentStepId' | 'branch' | 'startPosition'>
 
 async function resolveResumePoint(
-  pending: Pick<PendingRow, 'parent_step_id' | 'branch' | 'next_step_position' | 'parked_step_id'>,
+  pending: Pick<
+    PendingRow,
+    'parent_step_id' | 'branch' | 'next_step_position' | 'parked_step_id' | 'context'
+  >,
   automationId: string,
 ): Promise<ResumePoint | null> {
   if (pending.parked_step_id) {
@@ -373,10 +382,12 @@ async function resolveResumePoint(
     if (error) throw new Error(error.message)
     if (!parkedStep) return null
     const step = parkedStep as Pick<AutomationStep, 'parent_step_id' | 'branch' | 'position'>
+    const resumeAtParkedStep =
+      pending.context?.vars?._add_tag_reply_step === pending.parked_step_id
     return {
       parentStepId: step.parent_step_id ?? null,
       branch: step.parent_step_id ? (step.branch ?? 'yes') : null,
-      startPosition: step.position + 1,
+      startPosition: resumeAtParkedStep ? step.position : step.position + 1,
     }
   }
   if (pending.branch !== null && pending.parent_step_id === null) return null
@@ -598,6 +609,23 @@ async function executeStepsFrom(args: ExecuteArgs): Promise<ScopeOutcome> {
         continue
       }
 
+      if (
+        step.step_type === 'add_tag' &&
+        (step.step_config as TagStepConfig).mode === 'match_reply'
+      ) {
+        const res = await runMatchReplyAddTag(step, args)
+        results.push({
+          step_id: step.id,
+          step_type: step.step_type,
+          status: 'success',
+          detail: res.detail,
+        })
+        if (res.outcome === 'parked') {
+          return suspend(args, results, errorMessage)
+        }
+        continue
+      }
+
       const detail = await runStep(step, args)
       if (waitsForReply(step)) {
         await parkForReply(step, args)
@@ -696,16 +724,26 @@ async function runResumed(args: ExecuteArgs): Promise<void> {
 }
 
 function waitsForReply(step: AutomationStep): boolean {
-  if (step.step_type !== 'send_buttons' && step.step_type !== 'send_list') return false
-  return (step.step_config as SendButtonsStepConfig).wait_for_reply === true
+  if (
+    step.step_type !== 'send_message' &&
+    step.step_type !== 'send_buttons' &&
+    step.step_type !== 'send_list'
+  ) {
+    return false
+  }
+  return (step.step_config as { wait_for_reply?: boolean }).wait_for_reply === true
 }
 
 /**
- * Park the run after an interactive send until the contact replies.
- * The newest menu wins: any other run already waiting on this contact
- * is superseded, so a reply can never resume a stale menu.
+ * Park the run until the contact replies (24h timeout).
+ * The newest wait wins: any other run already waiting on this contact
+ * is superseded, so a reply can never resume a stale prompt.
  */
-async function parkForReply(step: AutomationStep, args: ExecuteArgs): Promise<void> {
+async function parkForReply(
+  step: AutomationStep,
+  args: ExecuteArgs,
+  opts?: { parkAtCurrentStep?: boolean },
+): Promise<void> {
   if (!args.contactId) throw new Error(tErr('needsContact', { step: step.step_type }))
   const db = supabaseAdmin()
   const { error: supErr } = await db
@@ -723,7 +761,7 @@ async function parkForReply(step: AutomationStep, args: ExecuteArgs): Promise<vo
     log_id: args.logId,
     parent_step_id: args.parentStepId,
     branch: args.branch,
-    next_step_position: step.position + 1,
+    next_step_position: opts?.parkAtCurrentStep ? step.position : step.position + 1,
     parked_step_id: step.id,
     context: args.context,
     // For awaiting_reply rows run_at is the reply deadline (migration 045).
@@ -731,6 +769,151 @@ async function parkForReply(step: AutomationStep, args: ExecuteArgs): Promise<vo
     status: 'awaiting_reply',
   })
   if (error) throw new Error(tErr('parkForReplyFailed', { message: error.message }))
+}
+
+async function applyTagAndDispatch(
+  db: ReturnType<typeof supabaseAdmin>,
+  args: ExecuteArgs,
+  tagId: string,
+): Promise<string> {
+  if (!args.contactId) throw new Error(tErr('needsContactAndTag', { step: 'add_tag' }))
+  const added = await addContactTagIfAbsent(db, {
+    accountId: args.automation.account_id,
+    contactId: args.contactId,
+    tagId,
+  })
+  if (!added) return `tag ${tagId} already present`
+
+  const depth = getTagChainDepth(args.context)
+  if (depth >= MAX_TAG_CHAIN_DEPTH) {
+    console.warn('[automations] tag_added chain depth limit reached', {
+      automationId: args.automation.id,
+      contactId: args.contactId,
+      tagId,
+      depth,
+    })
+    return `tag ${tagId} added; tag_added dispatch skipped at depth ${depth}`
+  }
+
+  await runAutomationsForTrigger({
+    accountId: args.automation.account_id,
+    triggerType: 'tag_added',
+    contactId: args.contactId,
+    context: {
+      ...args.context,
+      tag_id: tagId,
+      vars: {
+        ...(args.context.vars ?? {}),
+        _tag_chain_depth: depth + 1,
+      },
+    },
+  })
+  return `tag ${tagId} added and tag_added dispatched`
+}
+
+type MatchReplyAddTagResult =
+  | { outcome: 'parked'; detail: string }
+  | { outcome: 'completed'; detail: string }
+
+function clearAddTagWaitVars(args: ExecuteArgs): void {
+  if (!args.context.vars) return
+  delete args.context.vars._add_tag_reply_step
+  delete args.context.vars._add_tag_attempt
+}
+
+async function runMatchReplyAddTag(
+  step: AutomationStep,
+  args: ExecuteArgs,
+): Promise<MatchReplyAddTagResult> {
+  if (!args.contactId) throw new Error(tErr('needsContact', { step: 'add_tag' }))
+  const cfg = step.step_config as TagStepConfig
+  const vars = args.context.vars ?? {}
+  const isResumingThisStep =
+    args.triggerEvent === 'resumed_reply' && vars._add_tag_reply_step === step.id
+  const attempt = isResumingThisStep ? Number(vars._add_tag_attempt ?? 1) : 0
+
+  if (attempt === 0) {
+    await parkForReply(
+      step,
+      {
+        ...args,
+        context: {
+          ...args.context,
+          vars: {
+            ...vars,
+            _add_tag_reply_step: step.id,
+            _add_tag_attempt: 1,
+          },
+        },
+      },
+      { parkAtCurrentStep: true },
+    )
+    return { outcome: 'parked', detail: 'waiting for reply to match tag' }
+  }
+
+  const db = supabaseAdmin()
+  const { data: tagRows, error: tagsErr } = await db
+    .from('tags')
+    .select('id, name')
+    .eq('account_id', args.automation.account_id)
+  if (tagsErr) throw new Error(tagsErr.message)
+  const accountTags = (tagRows ?? []) as TagCandidateRecord[]
+
+  const matched = matchTagFromReply(args.context.message_text ?? '', accountTags, {
+    tagPrefix: cfg.tag_prefix,
+    aliases: cfg.aliases,
+  })
+
+  if (matched) {
+    clearAddTagWaitVars(args)
+    const applyDetail = await applyTagAndDispatch(db, args, matched.id)
+    return {
+      outcome: 'completed',
+      detail: `matched "${matched.name}" (${matched.id}): ${applyDetail}`,
+    }
+  }
+
+  if (attempt === 1) {
+    const conversationId = await resolveConversationId(args)
+    const retryText = cfg.retry_prompt?.trim() || DEFAULT_ADD_TAG_RETRY_PROMPT
+    await engineSendText({
+      accountId: args.automation.account_id,
+      userId: args.automation.user_id,
+      conversationId,
+      contactId: args.contactId,
+      text: retryText,
+    })
+    await parkForReply(
+      step,
+      {
+        ...args,
+        context: {
+          ...args.context,
+          vars: {
+            ...vars,
+            _add_tag_reply_step: step.id,
+            _add_tag_attempt: 2,
+          },
+        },
+      },
+      { parkAtCurrentStep: true },
+    )
+    return { outcome: 'parked', detail: 'no match; sent retry prompt and waiting for reply' }
+  }
+
+  clearAddTagWaitVars(args)
+  const fallbackTag = findFallbackTag(accountTags, cfg.fallback_tag_id)
+  if (!fallbackTag) {
+    return {
+      outcome: 'completed',
+      detail: 'no match after retry; fallback "Needs state" tag not found',
+    }
+  }
+  const applyDetail = await applyTagAndDispatch(db, args, fallbackTag.id)
+  return {
+    outcome: 'completed',
+    detail: `no match after retry; fallback "${fallbackTag.name}" (${fallbackTag.id}): ${applyDetail}`,
+  }
 }
 
 async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string> {
@@ -811,38 +994,7 @@ async function runStep(step: AutomationStep, args: ExecuteArgs): Promise<string>
     case 'add_tag': {
       const cfg = step.step_config as TagStepConfig
       if (!args.contactId || !cfg.tag_id) throw new Error(tErr('needsContactAndTag', { step: 'add_tag' }))
-      const added = await addContactTagIfAbsent(db, {
-        accountId: args.automation.account_id,
-        contactId: args.contactId,
-        tagId: cfg.tag_id,
-      })
-      if (!added) return `tag ${cfg.tag_id} already present`
-
-      const depth = getTagChainDepth(args.context)
-      if (depth >= MAX_TAG_CHAIN_DEPTH) {
-        console.warn('[automations] tag_added chain depth limit reached', {
-          automationId: args.automation.id,
-          contactId: args.contactId,
-          tagId: cfg.tag_id,
-          depth,
-        })
-        return `tag ${cfg.tag_id} added; tag_added dispatch skipped at depth ${depth}`
-      }
-
-      await runAutomationsForTrigger({
-        accountId: args.automation.account_id,
-        triggerType: 'tag_added',
-        contactId: args.contactId,
-        context: {
-          ...args.context,
-          tag_id: cfg.tag_id,
-          vars: {
-            ...(args.context.vars ?? {}),
-            _tag_chain_depth: depth + 1,
-          },
-        },
-      })
-      return `tag ${cfg.tag_id} added and tag_added dispatched`
+      return applyTagAndDispatch(db, args, cfg.tag_id)
     }
 
     case 'remove_tag': {

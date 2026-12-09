@@ -1317,6 +1317,21 @@
           "round_robin": "Round-robin",
           "specific": "Specific agent"
         },
+        "tagModes": {
+          "fixed": "Fixed tag",
+          "match_reply": "Match from customer's reply"
+        },
+        "tagPrefixLabel": "Tag prefix / group",
+        "placeholderTagPrefix": "State: ",
+        "tagPrefixHint": "Only existing tags starting with this prefix are candidates. Leave empty to match against all tags.",
+        "tagAliasesLabel": "Aliases (JSON map)",
+        "placeholderTagAliases": "{\"abuja\": \"FCT\", \"fct\": \"FCT\", \"akwa-ibom\": \"Akwa Ibom\"}",
+        "tagAliasesHint": "Optional map of alternate spellings or names to a candidate tag name.",
+        "tagAliasesInvalidJson": "Aliases must be a valid JSON object mapping strings to tag names.",
+        "fallbackTagLabel": "Fallback tag (after 2nd failed match)",
+        "fallbackTagHint": "Optional. Defaults to an existing \"Needs state\" tag if present.",
+        "retryPromptLabel": "Retry prompt (sent once on first mismatch)",
+        "placeholderRetryPrompt": "Sorry, I didn't catch that. Please type your state, e.g. Kaduna.",
         "agentLabel": "Agent",
         "fieldLabel": "Field",
         "valueLabel": "Value",
@@ -1359,6 +1374,8 @@
         "noText": "no text yet",
         "noBody": "no body yet",
         "withWaitForReply": "{preview} · waits for reply",
+        "matchTag": "match from customer's reply",
+        "matchTagWithPrefix": "match {prefix} from reply",
         "pickTemplate": "pick a template",
         "wait": "{amount} {unit}",
         "units": {
@@ -2762,6 +2779,7 @@
       "messageTextRequired": "message text is required",
       "templateNameRequired": "template name is required",
       "tagRequired": "tag is required",
+      "tagAliasesInvalid": "tag aliases must be a key-value map",
       "entityRequired": "entity is required",
       "agentRequired": "agent is required when mode is \"specific\"",
       "fieldNameRequired": "field name is required",
