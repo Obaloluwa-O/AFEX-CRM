@@ -1642,7 +1642,7 @@ function StepEditor({
                       : undefined
                   }
                   onChange={(aliases) => set({ aliases })}
-                  placeholder={t("config.placeholderTagAliases")}
+                  placeholder={t.raw("config.placeholderTagAliases")}
                   invalidMessage={t("config.tagAliasesInvalidJson")}
                 />
                 <p className="mt-1 text-[11px] text-muted-foreground">
