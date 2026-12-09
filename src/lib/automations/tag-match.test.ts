@@ -17,6 +17,46 @@ const TAGS = [
   { id: 't-needs', name: 'Needs state' },
 ]
 
+const NIGERIAN_STATES_AND_FCT = [
+  'Abia',
+  'Adamawa',
+  'Akwa Ibom',
+  'Anambra',
+  'Bauchi',
+  'Bayelsa',
+  'Benue',
+  'Borno',
+  'Cross River',
+  'Delta',
+  'Ebonyi',
+  'Edo',
+  'Ekiti',
+  'Enugu',
+  'FCT',
+  'Gombe',
+  'Imo',
+  'Jigawa',
+  'Kaduna',
+  'Kano',
+  'Katsina',
+  'Kebbi',
+  'Kogi',
+  'Kwara',
+  'Lagos',
+  'Nasarawa',
+  'Niger',
+  'Ogun',
+  'Ondo',
+  'Osun',
+  'Oyo',
+  'Plateau',
+  'Rivers',
+  'Sokoto',
+  'Taraba',
+  'Yobe',
+  'Zamfara',
+]
+
 describe('normalizeTagMatchText', () => {
   it('trims, lowercases, removes punctuation, and collapses spaces', () => {
     expect(normalizeTagMatchText('  Akwa-Ibom!!  ')).toBe('akwa ibom')
@@ -41,6 +81,13 @@ describe('selectCandidateTags', () => {
   it('returns all tags when prefix is empty', () => {
     expect(selectCandidateTags(TAGS, '')).toHaveLength(TAGS.length)
   })
+
+  it('trims tag names before checking the configured prefix without mutating them', () => {
+    const tag = { id: 't-oyo', name: '  State: OYO  ' }
+    expect(selectCandidateTags([tag], ' state: ')).toEqual([
+      { tag, strippedName: 'OYO', normalizedName: 'oyo' },
+    ])
+  })
 })
 
 describe('matchTagFromReply', () => {
@@ -56,6 +103,18 @@ describe('matchTagFromReply', () => {
       matchTagFromReply('  KADUNA! ', TAGS, { tagPrefix: 'State: ', aliases }),
     )?.toEqual({ id: 't-kaduna', name: 'State: Kaduna' })
   })
+
+  it.each(NIGERIAN_STATES_AND_FCT)(
+    'matches %s regardless of case, surrounding whitespace, or punctuation',
+    (state) => {
+      const tag = { id: `state-${state}`, name: `  State: ${state.toUpperCase()}  ` }
+      const punctuatedReply = `  ${state.toUpperCase().replace(/\s+/g, '-')}!  `
+
+      expect(
+        matchTagFromReply(punctuatedReply, [tag], { tagPrefix: ' state: ' }),
+      ).toEqual(tag)
+    },
+  )
 
   it('matches state name inside a longer message', () => {
     expect(
@@ -77,6 +136,21 @@ describe('matchTagFromReply', () => {
     )?.toEqual({ id: 't-akwa', name: 'State: Akwa Ibom' })
   })
 
+  it('normalizes alias keys and targets before whole-phrase matching', () => {
+    const tag = { id: 't-oyo', name: 'State: OYO' }
+    const aliases = { '  North--Central! ': '  OYO  ' }
+
+    expect(
+      matchTagFromReply('We are in NORTH   CENTRAL.', [tag], {
+        tagPrefix: 'State: ',
+        aliases,
+      }),
+    ).toEqual(tag)
+    expect(
+      matchTagFromReply('Northwestern', [tag], { tagPrefix: 'State: ', aliases }),
+    ).toBeNull()
+  })
+
   it('does not match tags outside the prefix or partial words', () => {
     expect(
       matchTagFromReply('VIP', TAGS, { tagPrefix: 'State: ', aliases }),
@@ -90,6 +164,11 @@ describe('matchTagFromReply', () => {
 describe('findFallbackTag', () => {
   it('finds "Needs state" case-insensitively when no explicit fallbackTagId is set', () => {
     expect(findFallbackTag(TAGS)).toEqual({ id: 't-needs', name: 'Needs state' })
+  })
+
+  it('normalizes case, whitespace, and punctuation on fallback tag names', () => {
+    const fallback = { id: 't-needs', name: '  NEEDS---STATE!  ' }
+    expect(findFallbackTag([fallback])).toEqual(fallback)
   })
 
   it('prefers explicit fallbackTagId when present', () => {

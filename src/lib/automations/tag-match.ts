@@ -53,9 +53,9 @@ export function selectCandidateTags(
 
   const lowerPrefix = trimmedPrefix.toLowerCase()
   return tags
-    .filter((tag) => tag.name.toLowerCase().startsWith(lowerPrefix))
+    .filter((tag) => tag.name.trim().toLowerCase().startsWith(lowerPrefix))
     .map((tag) => {
-      const strippedName = tag.name.slice(trimmedPrefix.length).trim()
+      const strippedName = tag.name.trim().slice(trimmedPrefix.length).trim()
       return {
         tag,
         strippedName,

@@ -1339,6 +1339,7 @@ describe("wait_for_reply", () => {
       const TAG_AKWA = "44444444-4444-4444-8444-444444444444";
       const TAG_NEEDS = "55555555-5555-4555-8555-555555555555";
       const TAG_VIP = "66666666-6666-4666-8666-666666666666";
+      const TAG_OYO = "77777777-7777-4777-8777-777777777777";
 
       beforeEach(() => {
         h.state.owned = { id: CONTACT_UUID };
@@ -1346,6 +1347,7 @@ describe("wait_for_reply", () => {
           { id: TAG_KADUNA, account_id: ACCOUNT, name: "State: Kaduna" },
           { id: TAG_FCT, account_id: ACCOUNT, name: "State: FCT" },
           { id: TAG_AKWA, account_id: ACCOUNT, name: "State: Akwa Ibom" },
+          { id: TAG_OYO, account_id: ACCOUNT, name: "State: OYO" },
           { id: TAG_NEEDS, account_id: ACCOUNT, name: "Needs state" },
           { id: TAG_VIP, account_id: ACCOUNT, name: "VIP" },
         ];
@@ -1435,7 +1437,7 @@ describe("wait_for_reply", () => {
         await resumeAwaitingReply({
           accountId: ACCOUNT,
           contactId: CONTACT_UUID,
-          context: { message_text: "akwa-ibom", conversation_id: "conv1" },
+          context: { message_text: "  AKWA   IBOM!  ", conversation_id: "conv1" },
         });
 
         expect(h.state.contactTags.map((ct) => ct.tag_id)).toEqual([TAG_AKWA]);
@@ -1443,6 +1445,28 @@ describe("wait_for_reply", () => {
           "Sorry, I didn't catch that. Please type your state, e.g. Kaduna.",
           "Saved",
         ]);
+      });
+
+      it("matches Oyo against an uppercase stored tag after the retry prompt", async () => {
+        h.state.steps = [matchTagStep()];
+
+        await triggerContact("hi");
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: "not a state", conversation_id: "conv1" },
+        });
+        expect(sentTexts()).toEqual([
+          "Sorry, I didn't catch that. Please type your state, e.g. Kaduna.",
+        ]);
+
+        await resumeAwaitingReply({
+          accountId: ACCOUNT,
+          contactId: CONTACT_UUID,
+          context: { message_text: " Oyo! ", conversation_id: "conv1" },
+        });
+
+        expect(h.state.contactTags.map((ct) => ct.tag_id)).toEqual([TAG_OYO]);
       });
 
       it('adds "Needs state" tag after a second failed match and continues', async () => {
