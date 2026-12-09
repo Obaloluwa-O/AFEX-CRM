@@ -41,7 +41,8 @@ export function selectCandidateTags(
   tagPrefix?: string,
 ): CandidateEntry[] {
   const trimmedPrefix = (tagPrefix ?? '').trim()
-  if (!trimmedPrefix) {
+  const normalizedPrefix = normalizeTagMatchText(trimmedPrefix)
+  if (!normalizedPrefix) {
     return tags
       .map((tag) => ({
         tag,
@@ -51,18 +52,32 @@ export function selectCandidateTags(
       .filter((c) => c.normalizedName.length > 0)
   }
 
-  const lowerPrefix = trimmedPrefix.toLowerCase()
   return tags
-    .filter((tag) => tag.name.trim().toLowerCase().startsWith(lowerPrefix))
     .map((tag) => {
-      const strippedName = tag.name.trim().slice(trimmedPrefix.length).trim()
+      const normalizedTagName = normalizeTagMatchText(tag.name)
+      if (
+        normalizedTagName !== normalizedPrefix &&
+        !normalizedTagName.startsWith(`${normalizedPrefix} `)
+      ) {
+        return null
+      }
+
+      const rawTagName = tag.name.trim()
+      const rawPrefixMatches = rawTagName
+        .toLowerCase()
+        .startsWith(trimmedPrefix.toLowerCase())
+      const strippedName = rawPrefixMatches
+        ? rawTagName.slice(trimmedPrefix.length).trim()
+        : normalizedTagName.slice(normalizedPrefix.length).trim()
       return {
         tag,
         strippedName,
-        normalizedName: normalizeTagMatchText(strippedName),
+        normalizedName: normalizedTagName.slice(normalizedPrefix.length).trim(),
       }
     })
-    .filter((c) => c.normalizedName.length > 0)
+    .filter((candidate): candidate is CandidateEntry =>
+      candidate !== null && candidate.normalizedName.length > 0,
+    )
 }
 
 /**

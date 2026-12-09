@@ -108,13 +108,18 @@ describe('matchTagFromReply', () => {
     'matches %s regardless of case, surrounding whitespace, or punctuation',
     (state) => {
       const tag = { id: `state-${state}`, name: `  State: ${state.toUpperCase()}  ` }
-      const punctuatedReply = `  ${state.toUpperCase().replace(/\s+/g, '-')}!  `
+      const punctuatedReply = `  ${state.toLowerCase().replace(/\s+/g, '-')}!  `
 
       expect(
         matchTagFromReply(punctuatedReply, [tag], { tagPrefix: ' state: ' }),
       ).toEqual(tag)
     },
   )
+
+  it('normalizes punctuation and spacing in the configured prefix and stored tag name', () => {
+    const tag = { id: 't-ondo', name: ' STATE -   ONDO ' }
+    expect(matchTagFromReply('Ondo', [tag], { tagPrefix: 'state:' })).toEqual(tag)
+  })
 
   it('matches state name inside a longer message', () => {
     expect(
