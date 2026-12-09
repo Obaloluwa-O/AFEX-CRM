@@ -135,6 +135,7 @@ export function ImportModal({
   const [parsedRows, setParsedRows] = useState<ParsedContactRow[]>([]);
   const [hasTagsColumn, setHasTagsColumn] = useState(false);
   const [hasCompanyColumn, setHasCompanyColumn] = useState(false);
+  const [hasEntityColumn, setHasEntityColumn] = useState(false);
   const [tagColorByKey, setTagColorByKey] = useState<Map<string, string>>(
     new Map()
   );
@@ -153,6 +154,7 @@ export function ImportModal({
     setParsedRows([]);
     setHasTagsColumn(false);
     setHasCompanyColumn(false);
+    setHasEntityColumn(false);
     setTagColorByKey(new Map());
     setResult(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -175,6 +177,7 @@ export function ImportModal({
       rows,
       hasTagsColumn: csvHasTags,
       hasCompanyColumn: csvHasCompany,
+      hasEntityColumn: csvHasEntity,
     } = parseContactCsv(text);
 
     if (rows.length === 0) {
@@ -182,6 +185,7 @@ export function ImportModal({
       setParsedRows([]);
       setHasTagsColumn(false);
       setHasCompanyColumn(false);
+      setHasEntityColumn(false);
       setTagColorByKey(new Map());
       return;
     }
@@ -189,6 +193,7 @@ export function ImportModal({
     setParsedRows(rows);
     setHasTagsColumn(csvHasTags);
     setHasCompanyColumn(csvHasCompany);
+    setHasEntityColumn(csvHasEntity);
 
     if (csvHasTags && accountId) {
       const { data: tags } = await supabase
@@ -273,6 +278,24 @@ export function ImportModal({
         }));
       }
 
+      // 3b) Resolve entity names → ids (case-insensitive; blank or unknown
+      //     values leave entity_id null without failing the import).
+      const entityIdByKey = new Map<string, string>();
+      if (toInsert.some((row) => row.entity?.trim())) {
+        const { data: entitiesData } = await supabase
+          .from('entities')
+          .select('id, name')
+          .eq('account_id', accountId);
+        for (const ent of entitiesData ?? []) {
+          const key = (ent as { id: string; name: string }).name
+            .trim()
+            .toLowerCase();
+          if (key && !entityIdByKey.has(key)) {
+            entityIdByKey.set(key, (ent as { id: string; name: string }).id);
+          }
+        }
+      }
+
       const tagAssignments: ContactTagAssignment[] = [];
 
       // 4) Batch insert the genuinely-new rows in chunks of 50. The DB
@@ -289,6 +312,9 @@ export function ImportModal({
           name: row.name || null,
           email: row.email || null,
           company: row.company || null,
+          entity_id: row.entity
+            ? entityIdByKey.get(row.entity.trim().toLowerCase()) ?? null
+            : null,
         }));
 
         const { data, error } = await supabase
@@ -415,6 +441,8 @@ export function ImportModal({
   // avoiding an all-dash column that wastes horizontal space.
   const previewHasCompany =
     hasCompanyColumn && preview.some((row) => row.company?.trim());
+  const previewHasEntity =
+    hasEntityColumn && preview.some((row) => row.entity?.trim());
 
   const tagStats = useMemo(() => {
     const names = new Set<string>();
@@ -442,6 +470,7 @@ export function ImportModal({
                   nameCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
                   emailCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
                   companyCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
+                  entityCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
                   tagsCode: (chunks) => `<code class="rounded bg-muted px-1 py-0.5 text-[11px] text-muted-foreground">${chunks}</code>`,
                 })
               }}
@@ -538,6 +567,11 @@ export function ImportModal({
                             {t('columns.company')}
                           </th>
                         )}
+                        {previewHasEntity && (
+                          <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
+                            {t('columns.entity')}
+                          </th>
+                        )}
                         {previewHasTags && (
                           <th className="px-3 py-2 text-left font-medium whitespace-nowrap text-muted-foreground">
                             {t('columns.tags')}
@@ -574,6 +608,14 @@ export function ImportModal({
                             <td className="px-3 py-2 text-muted-foreground">
                               <PreviewCell
                                 value={row.company || '—'}
+                                maxWidth="max-w-[7rem]"
+                              />
+                            </td>
+                          )}
+                          {previewHasEntity && (
+                            <td className="px-3 py-2 text-muted-foreground">
+                              <PreviewCell
+                                value={row.entity || '—'}
                                 maxWidth="max-w-[7rem]"
                               />
                             </td>

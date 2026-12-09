@@ -34,12 +34,14 @@ describe('parseContactCsv', () => {
       hasPhoneColumn: true,
       hasTagsColumn: true,
       hasCompanyColumn: false,
+      hasEntityColumn: false,
       rows: [
         {
           phone: '+15551234567',
           name: 'Alice',
           email: undefined,
           company: undefined,
+          entity: undefined,
           tagNames: ['VIP', 'Lead'],
         },
         {
@@ -47,6 +49,7 @@ describe('parseContactCsv', () => {
           name: 'Bob',
           email: undefined,
           company: undefined,
+          entity: undefined,
           tagNames: ['Customer'],
         },
       ],
@@ -77,12 +80,45 @@ describe('parseContactCsv', () => {
       hasPhoneColumn: true,
       hasTagsColumn: false,
       hasCompanyColumn: false,
+      hasEntityColumn: false,
       rows: [
         {
           phone: '+15551234567',
           name: 'Alice',
           email: undefined,
           company: undefined,
+          entity: undefined,
+          tagNames: [],
+        },
+      ],
+    });
+  });
+
+  it('parses optional entity column', () => {
+    const csv = `phone,name,entity
++15551234567,Alice,AFTL
++15559876543,Bob,`;
+
+    expect(parseContactCsv(csv)).toEqual({
+      hasPhoneColumn: true,
+      hasTagsColumn: false,
+      hasCompanyColumn: false,
+      hasEntityColumn: true,
+      rows: [
+        {
+          phone: '+15551234567',
+          name: 'Alice',
+          email: undefined,
+          company: undefined,
+          entity: 'AFTL',
+          tagNames: [],
+        },
+        {
+          phone: '+15559876543',
+          name: 'Bob',
+          email: undefined,
+          company: undefined,
+          entity: undefined,
           tagNames: [],
         },
       ],

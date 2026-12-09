@@ -23,6 +23,7 @@ interface OverviewCounts {
   templatesPending: number | null;
   tags: number | null;
   customFields: number | null;
+  entities: number | null;
 }
 
 interface WhatsAppStatus {
@@ -61,7 +62,7 @@ export function SettingsOverview({
     // Cheap counts — resolve fast, render immediately.
     (async () => {
       setCountsLoading(true);
-      const [membersRes, invitesRes, templatesTotal, templatesPending, tagsRes, fieldsRes] =
+      const [membersRes, invitesRes, templatesTotal, templatesPending, tagsRes, fieldsRes, entitiesRes] =
         await Promise.allSettled([
           fetch('/api/account/members', { cache: 'no-store' }).then((r) => r.json()),
           canManageMembers
@@ -83,6 +84,10 @@ export function SettingsOverview({
             .select('id', { count: 'exact', head: true })
             .eq('account_id', acctId),
           supabase.from('custom_fields').select('id', { count: 'exact', head: true }),
+          supabase
+            .from('entities')
+            .select('id', { count: 'exact', head: true })
+            .eq('account_id', acctId),
         ]);
 
       if (cancelled) return;
@@ -112,6 +117,8 @@ export function SettingsOverview({
         tags: tagsRes.status === 'fulfilled' ? tagsRes.value.count ?? null : null,
         customFields:
           fieldsRes.status === 'fulfilled' ? fieldsRes.value.count ?? null : null,
+        entities:
+          entitiesRes.status === 'fulfilled' ? entitiesRes.value.count ?? null : null,
       });
       setCountsLoading(false);
     })();
@@ -209,6 +216,14 @@ export function SettingsOverview({
           : `${t('tagsCount', { count: counts?.tags ?? 0 })} · ${t('fieldsCount', {
               count: counts?.customFields ?? 0,
             })}`,
+    },
+    {
+      section: 'entities',
+      loading: countsLoading,
+      subtitle:
+        counts?.entities == null
+          ? t('manageEntities')
+          : t('entitiesCount', { count: counts.entities }),
     },
     {
       section: 'appearance',

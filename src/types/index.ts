@@ -124,6 +124,21 @@ export interface Contact {
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
    *  Inbox conversation list, for tag filtering). Absent otherwise. */
   tags?: Tag[];
+  /** Entity assignment (migration 062). Null/undefined when unassigned. */
+  entity_id?: string | null;
+  /** Hydrated when queries embed `entity:entities(*)`. */
+  entity?: Entity | null;
+}
+
+export interface Entity {
+  id: string;
+  account_id: string;
+  name: string;
+  description?: string | null;
+  color?: string | null;
+  menu_number?: number | null;
+  sort_order: number;
+  created_at: string;
 }
 
 export interface Tag {

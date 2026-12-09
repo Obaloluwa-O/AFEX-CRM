@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/hooks/use-auth';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { toast } from 'sonner';
-import type { Contact, Tag, ContactTag } from '@/types';
+import type { Contact, Entity, Tag, ContactTag } from '@/types';
 import {
   findExistingContact,
   isExactMatch,
@@ -25,6 +25,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -71,15 +78,21 @@ export function ContactForm({
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [loadingTags, setLoadingTags] = useState(false);
 
+  const [entities, setEntities] = useState<Entity[]>([]);
+  const [entityId, setEntityId] = useState<string | null>(null);
+  const [loadingEntities, setLoadingEntities] = useState(false);
+
   useEffect(() => {
     if (open) {
       setName(contact?.name ?? '');
       setPhone(contact?.phone ?? '');
       setEmail(contact?.email ?? '');
       setCompany(contact?.company ?? '');
+      setEntityId(contact?.entity_id ?? null);
       setSelectedTagIds(contactTags.map((ct) => ct.tag_id));
       setDupMatch(null);
       fetchTags();
+      fetchEntities();
     }
   }, [open, contact]);
 
@@ -113,6 +126,17 @@ export function ContactForm({
       .order('name');
     if (data) setTags(data);
     setLoadingTags(false);
+  }
+
+  async function fetchEntities() {
+    setLoadingEntities(true);
+    const { data } = await supabase
+      .from('entities')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('name');
+    if (data) setEntities(data as Entity[]);
+    setLoadingEntities(false);
   }
 
   function toggleTag(tagId: string) {
@@ -170,6 +194,7 @@ export function ContactForm({
             phone: phone.trim(),
             email: email.trim() || null,
             company: company.trim() || null,
+            entity_id: entityId || null,
             updated_at: new Date().toISOString(),
           })
           .eq('id', contactId);
@@ -184,6 +209,7 @@ export function ContactForm({
             phone: phone.trim(),
             email: email.trim() || null,
             company: company.trim() || null,
+            entity_id: entityId || null,
           })
           .select('id')
           .single();
@@ -334,6 +360,70 @@ export function ContactForm({
               placeholder={t('companyPlaceholder')}
               className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="cf-entity" className="text-muted-foreground">
+              {t('entityLabel')}
+            </Label>
+            {loadingEntities ? (
+              <div className="flex items-center gap-2 text-muted-foreground text-sm">
+                <Loader2 className="size-3 animate-spin" />
+                {t('loadingEntities')}
+              </div>
+            ) : (
+              <Select
+                value={entityId ?? '__unassigned__'}
+                onValueChange={(val) =>
+                  setEntityId(!val || val === '__unassigned__' ? null : val)
+                }
+              >
+                <SelectTrigger
+                  id="cf-entity"
+                  className="w-full bg-muted border-border text-foreground"
+                >
+                  <SelectValue placeholder={t('entityPlaceholder')}>
+                    {entityId
+                      ? (() => {
+                          const selected = entities.find((e) => e.id === entityId);
+                          if (!selected) return t('entityUnassigned');
+                          return (
+                            <span className="flex items-center gap-2">
+                              <span
+                                className="size-2 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor:
+                                    selected.color || 'var(--muted-foreground)',
+                                }}
+                              />
+                              <span className="truncate">{selected.name}</span>
+                            </span>
+                          );
+                        })()
+                      : t('entityUnassigned')}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent className="bg-popover border-border">
+                  <SelectItem value="__unassigned__">
+                    {t('entityUnassigned')}
+                  </SelectItem>
+                  {entities.map((ent) => (
+                    <SelectItem key={ent.id} value={ent.id}>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              ent.color || 'var(--muted-foreground)',
+                          }}
+                        />
+                        <span className="truncate">{ent.name}</span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           <div className="space-y-2">

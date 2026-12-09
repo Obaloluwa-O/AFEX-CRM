@@ -9,7 +9,7 @@ import {
 } from "@/lib/inbox/conversations";
 import { applyInboxFilter, type InboxFilter } from "@/lib/inbox/inbox-filters";
 import { cn } from "@/lib/utils";
-import type { Conversation, ConversationStatus, Tag } from "@/types";
+import type { Conversation, ConversationStatus, Entity, Tag } from "@/types";
 import { Search, ChevronDown, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
@@ -81,6 +81,8 @@ export function ConversationList({
   // Broadcast audience filtering. Company is an exact match on the field.
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [entities, setEntities] = useState<Entity[]>([]);
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [selectedCompany, setSelectedCompany] = useState<string | null>(null);
 
   // Keep the latest callback in a ref so the fetch effect below can
@@ -136,14 +138,23 @@ export function ConversationList({
     // up on any events sent while the WS was disconnected or throttled.
   }, [resyncToken]);
 
-  // Tag definitions for the filter picker — loaded once so labels/colours
+  // Tag & entity definitions for the filter pickers — loaded once so labels/colours
   // stay stable regardless of which conversations happen to be loaded.
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
     (async () => {
-      const { data } = await supabase.from("tags").select("*").order("name");
-      if (!cancelled && data) setTags(data as Tag[]);
+      const [{ data: tagData }, { data: entityData }] = await Promise.all([
+        supabase.from("tags").select("*").order("name"),
+        supabase
+          .from("entities")
+          .select("*")
+          .order("sort_order", { ascending: true })
+          .order("name"),
+      ]);
+      if (cancelled) return;
+      if (tagData) setTags(tagData as Tag[]);
+      if (entityData) setEntities(entityData as Entity[]);
     })();
     return () => {
       cancelled = true;
@@ -168,15 +179,31 @@ export function ConversationList({
     return m;
   }, [tags]);
 
+  const entitiesById = useMemo(() => {
+    const m = new Map<string, Entity>();
+    for (const ent of entities) m.set(ent.id, ent);
+    return m;
+  }, [entities]);
+
+  const selectedEntity =
+    selectedEntityId && selectedEntityId !== "unassigned"
+      ? entitiesById.get(selectedEntityId) ?? null
+      : null;
+
   const filtered = useMemo(() => {
     let result = applyInboxFilter(conversations, filter, now);
 
-    // Contact-based filters (tags via OR logic, exact company match).
-    if (selectedTagIds.length > 0 || selectedCompany !== null) {
+    // Contact-based filters (tags via OR logic, entity, exact company match).
+    if (
+      selectedTagIds.length > 0 ||
+      selectedCompany !== null ||
+      selectedEntityId !== null
+    ) {
       result = result.filter((c) =>
         matchesContactFilters(c, {
           tagIds: selectedTagIds,
           company: selectedCompany,
+          entityId: selectedEntityId,
         })
       );
     }
@@ -192,7 +219,15 @@ export function ConversationList({
     }
 
     return result;
-  }, [conversations, filter, now, search, selectedTagIds, selectedCompany]);
+  }, [
+    conversations,
+    filter,
+    now,
+    search,
+    selectedTagIds,
+    selectedCompany,
+    selectedEntityId,
+  ]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -202,10 +237,14 @@ export function ConversationList({
 
   const clearContactFilters = useCallback(() => {
     setSelectedTagIds([]);
+    setSelectedEntityId(null);
     setSelectedCompany(null);
   }, []);
 
-  const hasContactFilters = selectedTagIds.length > 0 || selectedCompany !== null;
+  const hasContactFilters =
+    selectedTagIds.length > 0 ||
+    selectedEntityId !== null ||
+    selectedCompany !== null;
 
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -309,6 +348,83 @@ export function ConversationList({
             </DropdownMenu>
           )}
 
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className={cn(
+                "inline-flex max-w-40 items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                selectedEntityId !== null
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {selectedEntity && (
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor:
+                      selectedEntity.color || "var(--muted-foreground)",
+                  }}
+                />
+              )}
+              <span className="truncate">
+                {selectedEntityId === "unassigned"
+                  ? t("unassignedEntity")
+                  : selectedEntity?.name ?? t("entity")}
+              </span>
+              <ChevronDown className="h-3 w-3 shrink-0" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              className="max-h-64 w-56 border-border bg-popover"
+            >
+              <DropdownMenuItem
+                onClick={() => setSelectedEntityId(null)}
+                className={cn(
+                  "text-sm",
+                  selectedEntityId === null
+                    ? "text-primary"
+                    : "text-popover-foreground"
+                )}
+              >
+                {t("allEntities")}
+              </DropdownMenuItem>
+              {entities.map((ent) => (
+                <DropdownMenuItem
+                  key={ent.id}
+                  onClick={() => setSelectedEntityId(ent.id)}
+                  className={cn(
+                    "text-sm",
+                    selectedEntityId === ent.id
+                      ? "text-primary"
+                      : "text-popover-foreground"
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor:
+                          ent.color || "var(--muted-foreground)",
+                      }}
+                    />
+                    <span className="truncate">{ent.name}</span>
+                  </span>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem
+                onClick={() => setSelectedEntityId("unassigned")}
+                className={cn(
+                  "text-sm",
+                  selectedEntityId === "unassigned"
+                    ? "text-primary"
+                    : "text-popover-foreground"
+                )}
+              >
+                {t("unassignedEntity")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           {companies.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -375,6 +491,28 @@ export function ConversationList({
                 </button>
               );
             })}
+            {selectedEntityId !== null && (
+              <button
+                onClick={() => setSelectedEntityId(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-foreground hover:bg-muted/70"
+              >
+                {selectedEntity && (
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor:
+                        selectedEntity.color || "var(--muted-foreground)",
+                    }}
+                  />
+                )}
+                <span className="max-w-24 truncate">
+                  {selectedEntityId === "unassigned"
+                    ? t("unassignedEntity")
+                    : selectedEntity?.name ?? t("entity")}
+                </span>
+                <X className="h-3 w-3" />
+              </button>
+            )}
             {selectedCompany && (
               <button
                 onClick={() => setSelectedCompany(null)}
@@ -415,6 +553,7 @@ export function ConversationList({
               <ConversationItem
                 key={conv.id}
                 conversation={conv}
+                entitiesById={entitiesById}
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
                 t={t}
@@ -429,6 +568,7 @@ export function ConversationList({
 
 interface ConversationItemProps {
   conversation: Conversation;
+  entitiesById: Map<string, Entity>;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
   t: ReturnType<typeof useTranslations>;
@@ -436,12 +576,16 @@ interface ConversationItemProps {
 
 function ConversationItem({
   conversation,
+  entitiesById,
   isActive,
   onSelect,
   t,
 }: ConversationItemProps) {
   const dateLocale = getDateLocale(useLocale());
   const contact = conversation.contact;
+  const contactEntity =
+    contact?.entity ??
+    (contact?.entity_id ? entitiesById.get(contact.entity_id) : undefined);
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
 
@@ -480,9 +624,26 @@ function ConversationItem({
       {/* Content */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-medium text-foreground">
-            {displayName}
-          </span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-sm font-medium text-foreground">
+              {displayName}
+            </span>
+            {contactEntity && (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                title={contactEntity.name}
+              >
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor:
+                      contactEntity.color || "var(--muted-foreground)",
+                  }}
+                />
+                <span className="max-w-16 truncate">{contactEntity.name}</span>
+              </span>
+            )}
+          </div>
           <span className="shrink-0 text-[10px] text-muted-foreground">{timeAgo}</span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">

@@ -8,6 +8,8 @@ export interface ParsedContactRow {
   name?: string;
   email?: string;
   company?: string;
+  /** Optional entity name from the `entity` column. */
+  entity?: string;
   /** Tag names from the optional `tags` column (comma/semicolon separated). */
   tagNames: string[];
 }
@@ -44,6 +46,8 @@ export interface ParseContactCsvResult {
   hasTagsColumn: boolean;
   /** True when the CSV header includes a `company` column. */
   hasCompanyColumn: boolean;
+  /** True when the CSV header includes an `entity` column. */
+  hasEntityColumn: boolean;
 }
 
 export function parseContactCsv(text: string): ParseContactCsvResult {
@@ -54,6 +58,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
       hasPhoneColumn: false,
       hasTagsColumn: false,
       hasCompanyColumn: false,
+      hasEntityColumn: false,
     };
   }
 
@@ -68,12 +73,14 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
       hasPhoneColumn: false,
       hasTagsColumn: false,
       hasCompanyColumn: false,
+      hasEntityColumn: false,
     };
   }
 
   const nameIdx = headers.indexOf('name');
   const emailIdx = headers.indexOf('email');
   const companyIdx = headers.indexOf('company');
+  const entityIdx = headers.indexOf('entity');
   const tagsIdx = headers.indexOf('tags');
 
   const rows: ParsedContactRow[] = [];
@@ -105,6 +112,10 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
         companyIdx >= 0
           ? values[companyIdx]?.replace(/["']/g, '').trim() || undefined
           : undefined,
+      entity:
+        entityIdx >= 0
+          ? values[entityIdx]?.replace(/["']/g, '').trim() || undefined
+          : undefined,
       tagNames:
         tagsIdx >= 0 ? parseTagCell(values[tagsIdx]?.replace(/["']/g, '')) : [],
     });
@@ -115,6 +126,7 @@ export function parseContactCsv(text: string): ParseContactCsvResult {
     hasPhoneColumn: true,
     hasTagsColumn: tagsIdx >= 0,
     hasCompanyColumn: companyIdx >= 0,
+    hasEntityColumn: entityIdx >= 0,
   };
 }
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
-import type { Contact, Tag, ContactTag } from '@/types';
+import type { Contact, Entity, Tag, ContactTag } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -46,6 +46,7 @@ import {
   Users,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   SlidersHorizontal,
   Filter,
   X,
@@ -84,6 +85,8 @@ export default function ContactsPage() {
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  // Entity filter — null (all), 'unassigned', or entity id.
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -101,8 +104,9 @@ export default function ContactsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
-  // All tags for display
+  // All tags and entities for display
   const [tagsMap, setTagsMap] = useState<Record<string, Tag>>({});
+  const [entitiesMap, setEntitiesMap] = useState<Record<string, Entity>>({});
 
   // Guards against out-of-order fetch responses: each fetchContacts run
   // claims a sequence number and only the latest is allowed to commit its
@@ -121,6 +125,23 @@ export default function ContactsPage() {
       setSelectedTagIds((prev) => {
         const pruned = prev.filter((id) => map[id]);
         return pruned.length === prev.length ? prev : pruned;
+      });
+    }
+  }, [supabase]);
+
+  const fetchEntities = useCallback(async () => {
+    const { data } = await supabase
+      .from('entities')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('name');
+    if (data) {
+      const map: Record<string, Entity> = {};
+      (data as Entity[]).forEach((e) => (map[e.id] = e));
+      setEntitiesMap(map);
+      setSelectedEntityId((prev) => {
+        if (prev === null || prev === 'unassigned') return prev;
+        return map[prev] ? prev : null;
       });
     }
   }, [supabase]);
@@ -145,12 +166,17 @@ export default function ContactsPage() {
       // Tag filter active — resolve it server-side (join + distinct +
       // windowed total count + pagination) so a tag covering many
       // contacts can't silently truncate the result or overflow an IN
-      // clause. See migration 025_filter_contacts_by_tags.
+      // clause. See migration 025_filter_contacts_by_tags (extended in 062).
       const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
         p_tag_ids: selectedTagIds,
         p_search: contactSearchPattern(term),
         p_limit: PAGE_SIZE,
         p_offset: from,
+        p_entity_id:
+          selectedEntityId && selectedEntityId !== 'unassigned'
+            ? selectedEntityId
+            : null,
+        p_entity_unassigned: selectedEntityId === 'unassigned',
       });
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
       if (error) {
@@ -168,6 +194,12 @@ export default function ContactsPage() {
         .select('*', { count: 'exact' })
         .order('created_at', { ascending: false })
         .range(from, to);
+
+      if (selectedEntityId === 'unassigned') {
+        query = query.is('entity_id', null);
+      } else if (selectedEntityId !== null) {
+        query = query.eq('entity_id', selectedEntityId);
+      }
 
       const searchFilter = contactSearchFilter(term, { includeEmail: true });
       if (searchFilter) query = query.or(searchFilter);
@@ -220,6 +252,7 @@ export default function ContactsPage() {
 
     const enriched: ContactWithTags[] = contactRows.map((c) => ({
       ...c,
+      entity: c.entity_id ? entitiesMap[c.entity_id] ?? null : null,
       tags: (tagsByContact[c.id] ?? [])
         .map((tid) => tagsMap[tid])
         .filter(Boolean),
@@ -227,7 +260,7 @@ export default function ContactsPage() {
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, search, selectedTagIds, selectedEntityId, tagsMap, entitiesMap, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -236,7 +269,8 @@ export default function ContactsPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchTags();
-  }, [fetchTags]);
+    fetchEntities();
+  }, [fetchTags, fetchEntities]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -343,7 +377,22 @@ export default function ContactsPage() {
   const allTags = Object.values(tagsMap).sort((a, b) =>
     a.name.localeCompare(b.name)
   );
-  const hasActiveFilters = search.trim().length > 0 || selectedTagIds.length > 0;
+  const allEntities = Object.values(entitiesMap).sort(
+    (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)
+  );
+  const selectedEntity =
+    selectedEntityId && selectedEntityId !== 'unassigned'
+      ? entitiesMap[selectedEntityId] ?? null
+      : null;
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    selectedTagIds.length > 0 ||
+    selectedEntityId !== null;
+
+  function selectEntityFilter(entityId: string | null) {
+    setSelectedEntityId(entityId);
+    setPage(0);
+  }
 
   function toggleTagFilter(tagId: string) {
     setSelectedTagIds((prev) =>
@@ -480,11 +529,105 @@ export default function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="outline"
+                  className="border-border text-muted-foreground hover:bg-muted shrink-0"
+                />
+              }
+            >
+              {selectedEntity ? (
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor:
+                      selectedEntity.color || 'var(--muted-foreground)',
+                  }}
+                />
+              ) : (
+                <Filter className="size-4" />
+              )}
+              <span>
+                {selectedEntityId === 'unassigned'
+                  ? t('unassignedEntity')
+                  : selectedEntity?.name ?? t('filterByEntity')}
+              </span>
+              <ChevronDown className="size-3.5 opacity-60" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56 bg-popover border-border">
+              <DropdownMenuItem
+                onClick={() => selectEntityFilter(null)}
+                className={
+                  selectedEntityId === null
+                    ? 'text-primary'
+                    : 'text-popover-foreground'
+                }
+              >
+                {t('allEntities')}
+              </DropdownMenuItem>
+              {allEntities.map((ent) => (
+                <DropdownMenuItem
+                  key={ent.id}
+                  onClick={() => selectEntityFilter(ent.id)}
+                  className={
+                    selectedEntityId === ent.id
+                      ? 'text-primary'
+                      : 'text-popover-foreground'
+                  }
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: ent.color || 'var(--muted-foreground)',
+                    }}
+                  />
+                  <span className="truncate">{ent.name}</span>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator className="bg-border" />
+              <DropdownMenuItem
+                onClick={() => selectEntityFilter('unassigned')}
+                className={
+                  selectedEntityId === 'unassigned'
+                    ? 'text-primary'
+                    : 'text-popover-foreground'
+                }
+              >
+                {t('unassignedEntity')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
-        {/* Active tag-filter chips */}
-        {selectedTagIds.length > 0 && (
+        {/* Active tag & entity filter chips */}
+        {(selectedTagIds.length > 0 || selectedEntityId !== null) && (
           <div className="flex flex-wrap items-center gap-1.5">
+            {selectedEntityId !== null && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground">
+                {selectedEntity && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor:
+                        selectedEntity.color || 'var(--muted-foreground)',
+                    }}
+                  />
+                )}
+                {selectedEntityId === 'unassigned'
+                  ? t('unassignedEntity')
+                  : selectedEntity?.name ?? t('filterByEntity')}
+                <button
+                  onClick={() => selectEntityFilter(null)}
+                  aria-label={t('filterByEntity')}
+                  className="hover:opacity-70"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            )}
             {selectedTagIds.map((id) => {
               const tag = tagsMap[id];
               if (!tag) return null;
@@ -509,7 +652,10 @@ export default function ContactsPage() {
               );
             })}
             <button
-              onClick={clearTagFilters}
+              onClick={() => {
+                clearTagFilters();
+                selectEntityFilter(null);
+              }}
               className="text-xs text-muted-foreground hover:text-foreground px-1"
             >
               {t('clearAll')}
@@ -565,6 +711,7 @@ export default function ContactsPage() {
               <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
               <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
+              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.entity')}</TableHead>
               <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
               <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.createdAt')}</TableHead>
               <TableHead className="text-muted-foreground w-12" />
@@ -573,7 +720,7 @@ export default function ContactsPage() {
           <TableBody>
             {loading ? (
               <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={9} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
                     <Loader2 className="size-6 animate-spin text-primary" />
                     <p className="text-sm text-muted-foreground">{t('loading')}</p>
@@ -582,7 +729,7 @@ export default function ContactsPage() {
               </TableRow>
             ) : contacts.length === 0 ? (
               <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
+                <TableCell colSpan={9} className="text-center py-12">
                   <div className="flex flex-col items-center gap-2">
                     <Users className="size-8 text-muted-foreground" />
                     <p className="text-sm text-muted-foreground">
@@ -631,6 +778,28 @@ export default function ContactsPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
                     {contact.company || <span className="text-muted-foreground">-</span>}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {contact.entity ? (
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        style={{
+                          backgroundColor: `${contact.entity.color || '#64748b'}20`,
+                          color: contact.entity.color || 'var(--foreground)',
+                        }}
+                      >
+                        <span
+                          className="size-1.5 shrink-0 rounded-full"
+                          style={{
+                            backgroundColor:
+                              contact.entity.color || 'var(--muted-foreground)',
+                          }}
+                        />
+                        {contact.entity.name}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground text-xs">-</span>
+                    )}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
                     <div className="flex flex-wrap gap-1">
@@ -758,6 +927,7 @@ export default function ContactsPage() {
         onSaved={() => {
           fetchContacts();
           fetchTags();
+          fetchEntities();
         }}
         onViewExisting={(id) => {
           setFormOpen(false);

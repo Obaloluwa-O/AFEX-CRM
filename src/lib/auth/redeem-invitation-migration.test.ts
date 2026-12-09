@@ -14,6 +14,9 @@ const tablesWithoutDomainData = new Set([
   "account_invitations",
   "member_presence",
   "pending_message_statuses",
+  // Every new account is auto-seeded with default entities (migration 062),
+  // so checking `entities` here would block new users from redeeming invites.
+  "entities",
 ]);
 
 function accountScopedTables(): Set<string> {

@@ -1,16 +1,19 @@
-import type { Conversation, Contact, Tag } from "@/types";
+import type { Conversation, Contact, Entity, Tag } from "@/types";
 
 /**
- * Conversation select that embeds the contact plus its tags, so the Inbox
- * can filter conversations by contact tag without a second round-trip.
- * `contact_tags(tags(*))` returns the join rows; {@link normalizeConversation}
- * flattens them onto `contact.tags`.
+ * Conversation select that embeds the contact plus its tags and entity, so
+ * the Inbox can filter conversations by contact tag or entity without a
+ * second round-trip. `contact_tags(tags(*))` returns the join rows;
+ * {@link normalizeConversation} flattens them onto `contact.tags`.
  */
 export const CONVERSATION_SELECT =
-  "*, contact:contacts(*, contact_tags(tags(*)))";
+  "*, contact:contacts(*, contact_tags(tags(*)), entity:entities(*))";
 
 /** Raw shape returned by {@link CONVERSATION_SELECT} before flattening. */
-type RawContact = Contact & { contact_tags?: { tags: Tag | null }[] };
+type RawContact = Contact & {
+  contact_tags?: { tags: Tag | null }[];
+  entity?: Entity | null;
+};
 type RawConversation = Omit<Conversation, "contact"> & {
   contact?: RawContact | null;
 };
@@ -47,16 +50,19 @@ export interface ContactFilters {
   tagIds: string[];
   /** Exact company match, or null for no company filter. */
   company: string | null;
+  /** Entity id, 'unassigned' for contacts with no entity, or null for all. */
+  entityId?: string | null;
 }
 
 /**
  * Whether a conversation passes the contact-based Inbox filters (issue #272).
- * Empty `tagIds` and null `company` are no-ops, so the default (no filters)
- * always matches. Tags use OR logic, consistent with Broadcast audiences.
+ * Empty `tagIds`, null `company`, and null/undefined `entityId` are no-ops,
+ * so the default (no filters) always matches. Tags use OR logic, consistent
+ * with Broadcast audiences.
  */
 export function matchesContactFilters(
   conversation: Conversation,
-  { tagIds, company }: ContactFilters,
+  { tagIds, company, entityId = null }: ContactFilters,
 ): boolean {
   if (tagIds.length > 0) {
     const contactTagIds = conversation.contact?.tags ?? [];
@@ -65,6 +71,12 @@ export function matchesContactFilters(
 
   if (company !== null && conversation.contact?.company?.trim() !== company) {
     return false;
+  }
+
+  if (entityId === "unassigned") {
+    if (conversation.contact?.entity_id != null) return false;
+  } else if (entityId !== null) {
+    if (conversation.contact?.entity_id !== entityId) return false;
   }
 
   return true;
