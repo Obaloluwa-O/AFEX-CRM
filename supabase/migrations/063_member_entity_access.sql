@@ -178,8 +178,7 @@ CREATE POLICY conversations_delete ON public.conversations
 DROP POLICY IF EXISTS messages_select ON public.messages;
 CREATE POLICY messages_select ON public.messages
   FOR SELECT USING (
-    is_account_member(account_id)
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = messages.contact_id
         AND can_access_contact_entity(c.account_id, c.entity_id)
@@ -189,10 +188,10 @@ CREATE POLICY messages_select ON public.messages
 DROP POLICY IF EXISTS messages_insert ON public.messages;
 CREATE POLICY messages_insert ON public.messages
   FOR INSERT WITH CHECK (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = messages.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -200,10 +199,10 @@ CREATE POLICY messages_insert ON public.messages
 DROP POLICY IF EXISTS messages_update ON public.messages;
 CREATE POLICY messages_update ON public.messages
   FOR UPDATE USING (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = messages.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -212,8 +211,7 @@ CREATE POLICY messages_update ON public.messages
 DROP POLICY IF EXISTS contact_notes_select ON public.contact_notes;
 CREATE POLICY contact_notes_select ON public.contact_notes
   FOR SELECT USING (
-    is_account_member(account_id)
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = contact_notes.contact_id
         AND can_access_contact_entity(c.account_id, c.entity_id)
@@ -223,10 +221,10 @@ CREATE POLICY contact_notes_select ON public.contact_notes
 DROP POLICY IF EXISTS contact_notes_insert ON public.contact_notes;
 CREATE POLICY contact_notes_insert ON public.contact_notes
   FOR INSERT WITH CHECK (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = contact_notes.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -234,10 +232,10 @@ CREATE POLICY contact_notes_insert ON public.contact_notes
 DROP POLICY IF EXISTS contact_notes_update ON public.contact_notes;
 CREATE POLICY contact_notes_update ON public.contact_notes
   FOR UPDATE USING (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = contact_notes.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -245,10 +243,10 @@ CREATE POLICY contact_notes_update ON public.contact_notes
 DROP POLICY IF EXISTS contact_notes_delete ON public.contact_notes;
 CREATE POLICY contact_notes_delete ON public.contact_notes
   FOR DELETE USING (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = contact_notes.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -290,8 +288,7 @@ CREATE POLICY contact_tags_delete ON public.contact_tags
 DROP POLICY IF EXISTS deals_select ON public.deals;
 CREATE POLICY deals_select ON public.deals
   FOR SELECT USING (
-    is_account_member(account_id)
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = deals.contact_id
         AND can_access_contact_entity(c.account_id, c.entity_id)
@@ -301,10 +298,10 @@ CREATE POLICY deals_select ON public.deals
 DROP POLICY IF EXISTS deals_insert ON public.deals;
 CREATE POLICY deals_insert ON public.deals
   FOR INSERT WITH CHECK (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = deals.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -312,10 +309,10 @@ CREATE POLICY deals_insert ON public.deals
 DROP POLICY IF EXISTS deals_update ON public.deals;
 CREATE POLICY deals_update ON public.deals
   FOR UPDATE USING (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = deals.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -323,10 +320,10 @@ CREATE POLICY deals_update ON public.deals
 DROP POLICY IF EXISTS deals_delete ON public.deals;
 CREATE POLICY deals_delete ON public.deals
   FOR DELETE USING (
-    is_account_member(account_id, 'agent')
-    AND EXISTS (
+    EXISTS (
       SELECT 1 FROM public.contacts c
       WHERE c.id = deals.contact_id
+        AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
