@@ -179,8 +179,10 @@ DROP POLICY IF EXISTS messages_select ON public.messages;
 CREATE POLICY messages_select ON public.messages
   FOR SELECT USING (
     EXISTS (
-      SELECT 1 FROM public.contacts c
-      WHERE c.id = messages.contact_id
+      SELECT 1
+      FROM public.conversations conv
+      JOIN public.contacts c ON c.id = conv.contact_id
+      WHERE conv.id = messages.conversation_id
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
   );
@@ -189,8 +191,10 @@ DROP POLICY IF EXISTS messages_insert ON public.messages;
 CREATE POLICY messages_insert ON public.messages
   FOR INSERT WITH CHECK (
     EXISTS (
-      SELECT 1 FROM public.contacts c
-      WHERE c.id = messages.contact_id
+      SELECT 1
+      FROM public.conversations conv
+      JOIN public.contacts c ON c.id = conv.contact_id
+      WHERE conv.id = messages.conversation_id
         AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
@@ -200,8 +204,10 @@ DROP POLICY IF EXISTS messages_update ON public.messages;
 CREATE POLICY messages_update ON public.messages
   FOR UPDATE USING (
     EXISTS (
-      SELECT 1 FROM public.contacts c
-      WHERE c.id = messages.contact_id
+      SELECT 1
+      FROM public.conversations conv
+      JOIN public.contacts c ON c.id = conv.contact_id
+      WHERE conv.id = messages.conversation_id
         AND is_account_member(c.account_id, 'agent')
         AND can_access_contact_entity(c.account_id, c.entity_id)
     )
