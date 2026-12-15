@@ -65,6 +65,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { RequireRole } from '@/components/auth/require-role';
 import { useAuth } from '@/hooks/use-auth';
+import { createClient } from '@/lib/supabase/client';
 import { usePresence } from '@/hooks/use-presence';
 import type { AccountRole } from '@/lib/auth/roles';
 import { presenceLabel, summarize } from '@/lib/presence';
@@ -128,7 +129,7 @@ function fmtExpiresIn(iso: string, t: (key: string, values?: Record<string, stri
 export function MembersTab() {
   const t = useTranslations('Settings.members');
   const tRoles = useTranslations('Settings.roles');
-  const { user, canManageMembers } = useAuth();
+  const { user, accountId, canManageMembers } = useAuth();
   const { getPresence, getRow, now } = usePresence();
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -154,12 +155,19 @@ export function MembersTab() {
 
   const loadEverything = useCallback(async () => {
     try {
+      const supabase = createClient();
       const [mres, ires, eres, ares] = await Promise.all([
         fetch('/api/account/members', { cache: 'no-store' }),
         canManageMembers
           ? fetch('/api/account/invitations', { cache: 'no-store' })
           : Promise.resolve(null),
-        fetch('/api/entities', { cache: 'no-store' }).catch(() => null),
+        accountId
+          ? supabase
+              .from('entities')
+              .select('id, name, color')
+              .eq('account_id', accountId)
+              .order('sort_order', { ascending: true })
+          : Promise.resolve({ data: [], error: null }),
         canManageMembers
           ? fetch('/api/account/members/audit', { cache: 'no-store' }).catch(() => null)
           : Promise.resolve(null),
@@ -173,11 +181,8 @@ export function MembersTab() {
       const mdata = (await mres.json()) as { members: Member[] };
       setMembers(mdata.members);
 
-      if (eres && eres.ok) {
-        const edata = (await eres.json().catch(() => ({}))) as {
-          entities?: Array<{ id: string; name: string; color: string | null }>;
-        };
-        setEntities(edata.entities ?? []);
+      if (eres && !eres.error && eres.data) {
+        setEntities(eres.data as Array<{ id: string; name: string; color: string | null }>);
       }
 
       if (ares && ares.ok) {
@@ -211,7 +216,7 @@ export function MembersTab() {
     } finally {
       setLoading(false);
     }
-  }, [canManageMembers, t]);
+  }, [accountId, canManageMembers, t]);
 
   useEffect(() => {
     void loadEverything();
