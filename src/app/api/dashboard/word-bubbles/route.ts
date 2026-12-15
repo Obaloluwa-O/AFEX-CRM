@@ -21,9 +21,9 @@ export async function GET() {
 
     const { data, error } = await ctx.supabase
       .from("messages")
-      .select("body")
-      .eq("direction", "inbound")
-      .not("body", "is", null)
+      .select("content_text")
+      .eq("sender_type", "contact")
+      .not("content_text", "is", null)
       .order("created_at", { ascending: false })
       .limit(500);
 
@@ -36,9 +36,9 @@ export async function GET() {
     }
 
     const counts = new Map<string, number>();
-    for (const row of (data ?? []) as Array<{ body: string | null }>) {
-      if (!row.body) continue;
-      const tokens = row.body
+    for (const row of (data ?? []) as Array<{ content_text: string | null }>) {
+      if (!row.content_text) continue;
+      const tokens = row.content_text
         .toLowerCase()
         .replace(/https?:\/\/\S+/g, " ")
         .split(/[^a-z0-9'-]+/g);
