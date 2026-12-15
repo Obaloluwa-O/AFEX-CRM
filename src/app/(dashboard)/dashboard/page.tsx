@@ -28,6 +28,7 @@ import { AttentionRow } from '@/components/dashboard/attention-row'
 import { CampaignsCard } from '@/components/dashboard/campaigns-card'
 import { KpiRow } from '@/components/dashboard/kpi-row'
 import { MessageVolumeCard } from '@/components/dashboard/message-volume-card'
+import { WordBubbleChart } from '@/components/dashboard/word-bubble-chart'
 import { OverviewHeader } from '@/components/dashboard/overview-header'
 import { PipelineCard } from '@/components/dashboard/pipeline-card'
 import { ReplyQueueCard } from '@/components/dashboard/reply-queue-card'
@@ -220,6 +221,8 @@ function DashboardPageInner() {
             <MessageVolumeCard data={data} />
             <ReplyQueueCard data={data} now={now} />
           </div>
+
+          <WordBubbleChart />
 
           <div
             className={cn(
