@@ -211,6 +211,12 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
         <nav className="flex-1 overflow-y-auto px-3 py-4">
           <ul className="flex flex-col gap-1">
             {navItems
+              .filter((item) => {
+                if (item.href === "/broadcasts" || item.href === "/automations") {
+                  return accountRole === "owner" || accountRole === "admin";
+                }
+                return true;
+              })
               .filter((item) => isFeatureRouteEnabled(item.href))
               .map((item) => {
               const isActive =
@@ -277,7 +283,14 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           <div className="my-4 border-t border-border" />
 
           <ul className="flex flex-col gap-1">
-            {bottomNavItems.map((item) => {
+            {bottomNavItems
+              .filter((item) => {
+                if (item.href === "/settings") {
+                  return accountRole === "owner" || accountRole === "admin";
+                }
+                return true;
+              })
+              .map((item) => {
               const isActive = pathname.startsWith(item.href);
               return (
                 <li key={item.href}>

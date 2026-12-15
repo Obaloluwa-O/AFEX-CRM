@@ -83,6 +83,7 @@ interface Member {
   avatar_url: string | null;
   role: AccountRole;
   joined_at: string;
+  entity_ids?: string[];
 }
 
 interface Invitation {
@@ -132,6 +133,17 @@ export function MembersTab() {
 
   const [members, setMembers] = useState<Member[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [entities, setEntities] = useState<Array<{ id: string; name: string; color: string | null }>>([]);
+  const [auditEntries, setAuditEntries] = useState<
+    Array<{
+      id: string;
+      target_user_id: string;
+      actor_user_id: string | null;
+      action: string;
+      details: Record<string, unknown>;
+      created_at: string;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -142,10 +154,14 @@ export function MembersTab() {
 
   const loadEverything = useCallback(async () => {
     try {
-      const [mres, ires] = await Promise.all([
+      const [mres, ires, eres, ares] = await Promise.all([
         fetch('/api/account/members', { cache: 'no-store' }),
         canManageMembers
           ? fetch('/api/account/invitations', { cache: 'no-store' })
+          : Promise.resolve(null),
+        fetch('/api/entities', { cache: 'no-store' }).catch(() => null),
+        canManageMembers
+          ? fetch('/api/account/members/audit', { cache: 'no-store' }).catch(() => null)
           : Promise.resolve(null),
       ]);
 
@@ -156,6 +172,27 @@ export function MembersTab() {
       }
       const mdata = (await mres.json()) as { members: Member[] };
       setMembers(mdata.members);
+
+      if (eres && eres.ok) {
+        const edata = (await eres.json().catch(() => ({}))) as {
+          entities?: Array<{ id: string; name: string; color: string | null }>;
+        };
+        setEntities(edata.entities ?? []);
+      }
+
+      if (ares && ares.ok) {
+        const adata = (await ares.json().catch(() => ({}))) as {
+          entries?: Array<{
+            id: string;
+            target_user_id: string;
+            actor_user_id: string | null;
+            action: string;
+            details: Record<string, unknown>;
+            created_at: string;
+          }>;
+        };
+        setAuditEntries(adata.entries ?? []);
+      }
 
       if (ires) {
         if (!ires.ok) {
@@ -214,6 +251,7 @@ export function MembersTab() {
         return;
       }
       toast.success(t('updatedToast', { name: member.full_name || t('unnamed'), role: tRoles(nextRole) }));
+      void loadEverything();
     } catch (err) {
       // Same revert on network failure.
       setMembers((prev) =>
@@ -222,6 +260,54 @@ export function MembersTab() {
         ),
       );
       console.error('[MembersTab] role change error:', err);
+      toast.error(t('networkError'));
+    } finally {
+      setPendingMemberAction(null);
+    }
+  }
+
+  async function handleEntityToggle(member: Member, entityId: string) {
+    const current = member.entity_ids ?? [];
+    const next = current.includes(entityId)
+      ? current.filter((id) => id !== entityId)
+      : [...current, entityId];
+
+    if (next.length === 0) {
+      toast.error('At least one entity must be selected for an Agent.');
+      return;
+    }
+
+    setPendingMemberAction(member.user_id);
+    setMembers((prev) =>
+      prev.map((m) =>
+        m.user_id === member.user_id ? { ...m, entity_ids: next } : m,
+      ),
+    );
+    try {
+      const res = await fetch(`/api/account/members/${member.user_id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entity_ids: next }),
+      });
+      if (!res.ok) {
+        setMembers((prev) =>
+          prev.map((m) =>
+            m.user_id === member.user_id ? { ...m, entity_ids: current } : m,
+          ),
+        );
+        const payload = await res.json().catch(() => ({}));
+        toast.error(payload.error || 'Failed to update entity access');
+        return;
+      }
+      toast.success('Entity access updated');
+      void loadEverything();
+    } catch (err) {
+      setMembers((prev) =>
+        prev.map((m) =>
+          m.user_id === member.user_id ? { ...m, entity_ids: current } : m,
+        ),
+      );
+      console.error('[MembersTab] entity access error:', err);
       toast.error(t('networkError'));
     } finally {
       setPendingMemberAction(null);
@@ -381,7 +467,7 @@ export function MembersTab() {
                     </Tooltip>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-medium text-foreground">
                           {member.full_name || t('unnamed')}
                         </span>
@@ -390,7 +476,55 @@ export function MembersTab() {
                             {t('you')}
                           </Badge>
                         )}
+                        <Badge
+                          variant="outline"
+                          className="border-border bg-muted/50 text-muted-foreground text-[10px]"
+                        >
+                          {member.role === 'owner' || member.role === 'admin'
+                            ? 'All entities'
+                            : member.role === 'viewer'
+                              ? 'All entities (read-only)'
+                              : (member.entity_ids?.length ?? 0) > 0
+                                ? entities
+                                    .filter((e) => member.entity_ids?.includes(e.id))
+                                    .map((e) => e.name)
+                                    .join(', ') || `${member.entity_ids?.length} entities`
+                                : 'No entities'}
+                        </Badge>
                       </div>
+                      {member.role === 'agent' &&
+                        canManageMembers &&
+                        !isOwnerRow &&
+                        !isSelf &&
+                        entities.length > 0 && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Entity access:
+                            </span>
+                            {entities.map((ent) => {
+                              const checked = member.entity_ids?.includes(ent.id) ?? false;
+                              return (
+                                <label
+                                  key={ent.id}
+                                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded border px-2 py-0.5 text-xs transition-colors ${
+                                    checked
+                                      ? 'border-primary/50 bg-primary/10 text-foreground'
+                                      : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted'
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={isBusy}
+                                    onChange={() => handleEntityToggle(member, ent.id)}
+                                    className="size-3 accent-primary"
+                                  />
+                                  <span>{ent.name}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
                       {member.email && (
                         <p className="truncate text-xs text-muted-foreground">
                           {member.email}
@@ -565,6 +699,37 @@ export function MembersTab() {
         onOpenChange={setInviteOpen}
         onCreated={loadEverything}
       />
+
+      {canManageMembers && auditEntries.length > 0 && (
+        <div className="rounded-lg border border-border bg-card p-4">
+          <h3 className="text-sm font-medium text-foreground mb-2">
+            Permission audit log
+          </h3>
+          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            {auditEntries.map((entry) => {
+              const target = members.find((m) => m.user_id === entry.target_user_id);
+              const actor = members.find((m) => m.user_id === entry.actor_user_id);
+              const targetName = target?.full_name || target?.email || entry.target_user_id.slice(0, 8);
+              const actorName = actor?.full_name || actor?.email || 'Admin';
+              const summary =
+                entry.action === 'role_changed'
+                  ? `changed ${targetName}'s role from ${String(entry.details.previous_role ?? '')} to ${String(entry.details.new_role ?? '')}`
+                  : `updated ${targetName}'s entity access`;
+              return (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between text-xs text-muted-foreground border-b border-border/50 pb-1 last:border-0"
+                >
+                  <span>
+                    <strong className="text-foreground">{actorName}</strong> {summary}
+                  </span>
+                  <span className="shrink-0 ml-2">{fmtDate(entry.created_at)}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <Dialog
         open={removingMember !== null}

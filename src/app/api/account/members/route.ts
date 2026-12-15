@@ -50,6 +50,21 @@ export async function GET() {
       );
     }
 
+    const { data: entityAccessRows } = await ctx.supabase
+      .from("member_entity_access")
+      .select("user_id, entity_id")
+      .eq("account_id", ctx.accountId);
+
+    const entityIdsByUser = new Map<string, string[]>();
+    for (const row of (entityAccessRows ?? []) as Array<{
+      user_id: string;
+      entity_id: string;
+    }>) {
+      const list = entityIdsByUser.get(row.user_id) ?? [];
+      list.push(row.entity_id);
+      entityIdsByUser.set(row.user_id, list);
+    }
+
     const canSeeEmails = canManageMembers(ctx.role);
 
     const members: AccountMember[] = (data as ProfileRow[]).flatMap((row) => {
@@ -65,6 +80,7 @@ export async function GET() {
           avatar_url: row.avatar_url,
           role: row.account_role,
           joined_at: row.created_at,
+          entity_ids: entityIdsByUser.get(row.user_id) ?? [],
         },
       ];
     });

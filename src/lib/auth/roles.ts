@@ -107,3 +107,23 @@ export function canDeleteAccount(role: AccountRole): boolean {
 export function canTransferOwnership(role: AccountRole): boolean {
   return role === "owner";
 }
+
+/** Owner / admin: delete contacts. Agents and viewers cannot delete contacts. */
+export function canDeleteContacts(role: AccountRole): boolean {
+  return hasMinRole(role, "admin");
+}
+
+/** Owner / admin: access Settings, Team members, WhatsApp settings, Templates. */
+export function canAccessSettings(role: AccountRole): boolean {
+  return hasMinRole(role, "admin");
+}
+
+/** Owner / admin: access Automations. */
+export function canManageAutomations(role: AccountRole): boolean {
+  return hasMinRole(role, "admin");
+}
+
+/** Owner / admin: access Broadcasts. */
+export function canManageBroadcasts(role: AccountRole): boolean {
+  return hasMinRole(role, "admin");
+}

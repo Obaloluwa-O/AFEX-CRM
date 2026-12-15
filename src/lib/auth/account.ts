@@ -92,6 +92,12 @@ export interface AccountContext {
   role: AccountRole;
   /** Lightweight account meta — id + name. */
   account: { id: string; name: string };
+  /**
+   * For `agent` role: list of entity IDs the agent is allowed to access
+   * (empty array = sees nothing). `null` for owner/admin/viewer (not
+   * restricted by `member_entity_access`).
+   */
+  allowedEntityIds: string[] | null;
 }
 
 /**
@@ -166,12 +172,25 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new ForbiddenError(t("notLinked"));
   }
 
+  let allowedEntityIds: string[] | null = null;
+  if (data.account_role === "agent") {
+    const { data: entityRows } = await supabase
+      .from("member_entity_access")
+      .select("entity_id")
+      .eq("account_id", data.account_id)
+      .eq("user_id", user.id);
+    allowedEntityIds = (entityRows ?? []).map(
+      (r: { entity_id: string }) => r.entity_id,
+    );
+  }
+
   return {
     supabase,
     userId: user.id,
     accountId: data.account_id,
     role: data.account_role,
     account: { id: account.id, name: account.name },
+    allowedEntityIds,
   };
 }
 

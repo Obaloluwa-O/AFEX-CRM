@@ -61,35 +61,81 @@ export async function PATCH(
     const { userId } = await params;
 
     const body = (await request.json().catch(() => null)) as
-      | { role?: unknown }
+      | { role?: unknown; entity_ids?: unknown }
       | null;
     const role = body?.role;
+    const entityIdsRaw = body?.entity_ids;
+    const hasEntityIds = entityIdsRaw !== undefined;
+    const entityIds = Array.isArray(entityIdsRaw)
+      ? entityIdsRaw.filter((id): id is string => typeof id === "string")
+      : null;
 
-    if (!isAccountRole(role)) {
+    if (hasEntityIds && entityIds === null) {
       return NextResponse.json(
-        { error: t('account.members.roleInvalid') },
+        { error: "entity_ids must be an array of strings" },
         { status: 400 },
       );
     }
 
-    // The RPC blocks promotion to / demotion from owner, but
-    // surface the friendlier 400 before crossing the wire too.
-    if (role === "owner") {
-      return NextResponse.json(
+    if (role !== undefined) {
+      if (!isAccountRole(role)) {
+        return NextResponse.json(
+          { error: t('account.members.roleInvalid') },
+          { status: 400 },
+        );
+      }
+
+      // The RPC blocks promotion to / demotion from owner, but
+      // surface the friendlier 400 before crossing the wire too.
+      if (role === "owner") {
+        return NextResponse.json(
+          {
+            error:
+              t('account.members.useTransferOwnership'),
+          },
+          { status: 400 },
+        );
+      }
+
+      // Read previous role for audit note
+      const { data: prevProfile } = await ctx.supabase
+        .from("profiles")
+        .select("account_role")
+        .eq("user_id", userId)
+        .eq("account_id", ctx.accountId)
+        .maybeSingle();
+
+      const { error } = await ctx.supabase.rpc("set_member_role", {
+        p_user_id: userId,
+        p_new_role: role,
+      });
+
+      if (error) return rpcErrorToResponse(error);
+
+      if (prevProfile && prevProfile.account_role !== role) {
+        await ctx.supabase.from("member_permission_audit").insert({
+          account_id: ctx.accountId,
+          target_user_id: userId,
+          actor_user_id: ctx.userId,
+          action: "role_changed",
+          details: {
+            previous_role: prevProfile.account_role,
+            new_role: role,
+          },
+        });
+      }
+    }
+
+    if (hasEntityIds && entityIds !== null) {
+      const { error: entityErr } = await ctx.supabase.rpc(
+        "set_member_entity_access",
         {
-          error:
-            t('account.members.useTransferOwnership'),
+          p_user_id: userId,
+          p_entity_ids: entityIds,
         },
-        { status: 400 },
       );
+      if (entityErr) return rpcErrorToResponse(entityErr);
     }
-
-    const { error } = await ctx.supabase.rpc("set_member_role", {
-      p_user_id: userId,
-      p_new_role: role,
-    });
-
-    if (error) return rpcErrorToResponse(error);
 
     return NextResponse.json({ ok: true });
   } catch (err) {
