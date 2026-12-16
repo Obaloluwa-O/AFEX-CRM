@@ -565,7 +565,17 @@ export function DailyPricesSettings() {
 
       {/* 4. History Table */}
       <div className="rounded-lg border border-border bg-card p-5 space-y-3">
-        <h3 className="text-sm font-medium text-foreground">4. Send History</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-medium text-foreground">4. Send History</h3>
+          <Button
+            size="sm"
+            disabled={sending || config.paused}
+            onClick={() => void handleSendNow(true)}
+          >
+            <Send className="size-3.5 mr-1.5" />
+            Send now
+          </Button>
+        </div>
         {runs.length === 0 ? (
           <p className="text-xs text-muted-foreground">No runs recorded yet.</p>
         ) : (
