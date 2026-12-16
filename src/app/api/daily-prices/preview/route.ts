@@ -29,7 +29,7 @@ export async function GET() {
         pricesCount = prices.length;
         const lines = prices.map(
           (p: { commodity: string; price: number }) =>
-            `• ${p.commodity}: ${Number(p.price).toLocaleString()}`,
+            `• ${p.commodity}: ₦${Number(p.price).toLocaleString()}`,
         );
         messageText = `*Daily Prices (${priceDate})*\n${lines.join("\n")}`;
       }

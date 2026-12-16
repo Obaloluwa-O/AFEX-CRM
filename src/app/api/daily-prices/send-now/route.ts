@@ -49,7 +49,7 @@ export async function POST(request: Request) {
 
     const lines = prices.map(
       (p: { commodity: string; price: number }) =>
-        `• ${p.commodity}: ${Number(p.price).toLocaleString()}`,
+        `• ${p.commodity}: ₦${Number(p.price).toLocaleString()}`,
     );
     const messageText = `*Daily Prices (${priceDate})*\n${lines.join("\n")}`;
 
