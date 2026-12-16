@@ -569,7 +569,7 @@ export function DailyPricesSettings() {
         </div>
 
         {preview && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
             <div className="rounded-md border border-border bg-muted/40 p-2.5">
               <div className="text-muted-foreground">Open window</div>
               <div className="text-base font-semibold text-emerald-400">
@@ -580,12 +580,6 @@ export function DailyPricesSettings() {
               <div className="text-muted-foreground">Closed window</div>
               <div className="text-base font-semibold text-amber-400">
                 {preview.closed_window_count}
-              </div>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-2.5">
-              <div className="text-muted-foreground">Est. cost</div>
-              <div className="text-base font-semibold text-foreground">
-                ${preview.estimated_cost_usd.toFixed(2)}
               </div>
             </div>
             <div className="rounded-md border border-border bg-muted/40 p-2.5">
