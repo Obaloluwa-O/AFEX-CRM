@@ -578,14 +578,6 @@ export function DailyPricesSettings() {
             />
             Skip closed-window contacts (Free)
           </label>
-          <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
-            <input
-              type="radio"
-              checked={config.closed_window_mode === 'template'}
-              onChange={() => void saveConfig({ closed_window_mode: 'template' })}
-            />
-            Send approved template to closed-window contacts
-          </label>
         </div>
 
         {preview && (
