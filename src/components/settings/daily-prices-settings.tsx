@@ -528,6 +528,32 @@ export function DailyPricesSettings() {
           <label className="text-xs text-muted-foreground block mb-1">
             Specific contacts ({config.contact_ids.length} selected)
           </label>
+          {config.contact_ids.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {config.contact_ids.map((cid) => {
+                const match = contacts.find((c) => c.id === cid);
+                return (
+                  <span
+                    key={cid}
+                    className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs text-foreground"
+                  >
+                    <span>{match ? match.name || match.phone : cid.slice(0, 8)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void saveConfig({
+                          contact_ids: config.contact_ids.filter((x) => x !== cid),
+                        })
+                      }
+                      className="text-muted-foreground hover:text-foreground ml-0.5"
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
           <input
             type="text"
             placeholder="Search contacts..."
