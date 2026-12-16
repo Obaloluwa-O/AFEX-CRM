@@ -221,6 +221,22 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 <span className="truncate">{contact.email}</span>
               </div>
             )}
+
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(contact.id);
+                toast.success("Contact ID copied");
+              }}
+              style={{ cursor: "pointer" }}
+              title="Copy Contact ID"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted"
+            >
+              <span className="shrink-0 font-medium text-foreground/70">ID:</span>
+              <span className="flex-1 truncate text-left font-mono">
+                {contact.id}
+              </span>
+              <Copy className="h-3 w-3 shrink-0 text-muted-foreground" />
+            </button>
           </div>
 
           {/* Divider */}
