@@ -134,16 +134,19 @@ export async function POST(request: Request) {
         continue;
       }
 
-      const result = await sendMessageToConversation({
-        supabase,
-        accountId,
-        conversationId: conv.id,
-        contentText: messageText,
-        senderId: senderId ?? "system",
-      });
-
-      if (result.ok) {
+      try {
+        await sendMessageToConversation(supabase, accountId, {
+          conversationId: conv.id,
+          messageType: "text",
+          contentText: messageText,
+          senderId: senderId ?? undefined,
+        });
         sent++;
+      } catch (err) {
+        console.error(
+          `[POST /api/daily-prices/send] failed for conv ${conv.id}:`,
+          err,
+        );
       }
     }
 
