@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createClient } from "@supabase/supabase-js";
 
 interface PriceRowInput {
   Commodity?: unknown;
@@ -52,7 +52,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const supabase = createServiceClient();
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
 
   if (!accountId) {
     const { data: firstAccount } = await supabase
