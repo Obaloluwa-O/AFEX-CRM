@@ -563,75 +563,9 @@ export function DailyPricesSettings() {
         </div>
       </div>
 
-      {/* 4. Preview & Send */}
-      <div className="rounded-lg border border-border bg-card p-5 space-y-4">
-        <h3 className="text-sm font-medium text-foreground">
-          4. Preview & Send
-        </h3>
-
-        {preview && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
-            <div className="rounded-md border border-border bg-muted/40 p-2.5">
-              <div className="text-muted-foreground">Open window</div>
-              <div className="text-base font-semibold text-emerald-400">
-                {preview.open_window_count}
-              </div>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-2.5">
-              <div className="text-muted-foreground">Closed window</div>
-              <div className="text-base font-semibold text-amber-400">
-                {preview.closed_window_count}
-              </div>
-            </div>
-            <div className="rounded-md border border-border bg-muted/40 p-2.5">
-              <div className="text-muted-foreground">Latest date</div>
-              <div className="text-base font-semibold text-foreground">
-                {preview.price_date ?? 'None'}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {preview?.preview_text && (
-          <pre className="whitespace-pre-wrap rounded-md border border-border bg-muted/60 p-3 text-xs text-foreground font-sans">
-            {preview.preview_text}
-          </pre>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3 pt-2">
-          <select
-            value={testContactId}
-            onChange={(e) => setTestContactId(e.target.value)}
-            className="rounded-md border border-border bg-muted px-2.5 py-1.5 text-xs text-foreground"
-          >
-            {contacts.slice(0, 30).map((c) => (
-              <option key={c.id} value={c.id}>
-                Test: {c.name || c.phone}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={sending}
-            onClick={() => void handleSendTest()}
-          >
-            Send test to me
-          </Button>
-          <Button
-            size="sm"
-            disabled={sending || config.paused}
-            onClick={() => void handleSendNow(false)}
-          >
-            <Send className="size-3.5 mr-1.5" />
-            Send now
-          </Button>
-        </div>
-      </div>
-
-      {/* 5. History Table */}
+      {/* 4. History Table */}
       <div className="rounded-lg border border-border bg-card p-5 space-y-3">
-        <h3 className="text-sm font-medium text-foreground">5. Send History</h3>
+        <h3 className="text-sm font-medium text-foreground">4. Send History</h3>
         {runs.length === 0 ? (
           <p className="text-xs text-muted-foreground">No runs recorded yet.</p>
         ) : (
