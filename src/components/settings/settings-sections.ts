@@ -81,6 +81,8 @@ function isSection(value: string | null): value is SettingsSection {
 
 export function isSectionEnabled(section: SettingsSection): boolean {
   if (section === 'deals') return FEATURES.pipelines;
+  if (section === 'api') return FEATURES.apiKeys;
+  if (section === 'inbox') return false;
   return true;
 }
 

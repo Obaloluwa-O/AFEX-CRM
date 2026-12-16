@@ -10,6 +10,9 @@ export const FEATURES = {
   aiAgents: false,
   notifications: false,
   twoFactorAuth: true,
+  apiKeys:
+    process.env.API_KEYS_ENABLED === "true" ||
+    process.env.NEXT_PUBLIC_API_KEYS_ENABLED === "true",
 } as const;
 
 export type FeatureKey = keyof typeof FEATURES;
@@ -22,6 +25,7 @@ const FEATURE_ROUTE_MAP: ReadonlyArray<{
   { prefix: "/flows", flag: "flows" },
   { prefix: "/agents", flag: "aiAgents" },
   { prefix: "/notifications", flag: "notifications" },
+  { prefix: "/settings/api-keys", flag: "apiKeys" },
 ];
 
 /**

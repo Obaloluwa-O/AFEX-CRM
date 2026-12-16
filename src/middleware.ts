@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { isFeatureRouteEnabled } from '@/lib/features'
+import { FEATURES, isFeatureRouteEnabled } from '@/lib/features'
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -82,6 +82,10 @@ export async function middleware(request: NextRequest) {
 
   // Redirect signed-in users away from feature-flagged routes while
   // keeping the route files intact for easy restoration.
+  if (!FEATURES.apiKeys && request.nextUrl.pathname.startsWith('/api/v1')) {
+    return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  }
+
   if (user && !isFeatureRouteEnabled(request.nextUrl.pathname)) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
