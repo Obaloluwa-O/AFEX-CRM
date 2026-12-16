@@ -46,31 +46,9 @@ export async function GET(request: Request) {
 
   const results: Array<{ account_id: string; status: string }> = [];
 
-  const todayLagos = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Lagos",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-
   for (const cfg of configs ?? []) {
     if (!cfg.schedule_days?.includes(currentDay)) continue;
     if (currentHHMM < cfg.schedule_time || currentHHMM > cfg.cutoff_time) {
-      continue;
-    }
-
-    // Already ran today — skip so 1-minute cron pings don't resend
-    const { data: alreadyRan } = await supabase
-      .from("daily_prices_runs")
-      .select("id")
-      .eq("account_id", cfg.account_id)
-      .eq("run_date", todayLagos)
-      .in("status", ["success", "partial"])
-      .limit(1)
-      .maybeSingle();
-
-    if (alreadyRan) {
-      results.push({ account_id: cfg.account_id, status: "already_ran_today" });
       continue;
     }
 
