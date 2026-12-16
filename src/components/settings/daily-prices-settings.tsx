@@ -563,22 +563,11 @@ export function DailyPricesSettings() {
         </div>
       </div>
 
-      {/* 4. Closed-window handling & Preview */}
+      {/* 4. Preview & Send */}
       <div className="rounded-lg border border-border bg-card p-5 space-y-4">
         <h3 className="text-sm font-medium text-foreground">
-          4. Closed-Window Handling & Preview
+          4. Preview & Send
         </h3>
-
-        <div className="flex flex-wrap gap-3">
-          <label className="flex items-center gap-2 text-xs text-foreground cursor-pointer">
-            <input
-              type="radio"
-              checked={config.closed_window_mode === 'skip'}
-              onChange={() => void saveConfig({ closed_window_mode: 'skip' })}
-            />
-            Skip closed-window contacts (Free)
-          </label>
-        </div>
 
         {preview && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
