@@ -127,6 +127,26 @@ export function DailyPricesSettings() {
     void loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    if (!accountId) return;
+    const q = contactSearch.trim();
+    const timer = setTimeout(async () => {
+      const supabase = createClient();
+      let query = supabase
+        .from('contacts')
+        .select('id, name, phone')
+        .eq('account_id', accountId)
+        .order('name')
+        .limit(50);
+      if (q) {
+        query = query.or(`name.ilike.%${q}%,phone.ilike.%${q}%`);
+      }
+      const { data } = await query;
+      if (data) setContacts(data);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [accountId, contactSearch]);
+
   async function saveConfig(patch: Partial<DailyPricesConfig>) {
     if (!config) return;
     const next = { ...config, ...patch };
