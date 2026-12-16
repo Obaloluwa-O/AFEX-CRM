@@ -93,28 +93,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Duplicate-date guard unless Admin confirms resend or retrying failed
-    if (!body.confirm_resend && !body.retry_run_id) {
-      const { data: prevRun } = await supabase
-        .from("daily_prices_runs")
-        .select("id")
-        .eq("account_id", ctx.accountId)
-        .eq("price_date", priceDate)
-        .in("status", ["success", "partial"])
-        .limit(1)
-        .maybeSingle();
-
-      if (prevRun) {
-        return NextResponse.json(
-          {
-            error: `Prices for ${priceDate} were already sent. Confirm resend to send again.`,
-            requires_confirm: true,
-          },
-          { status: 409 },
-        );
-      }
-    }
-
     const targetIds = new Set<string>();
     if (body.retry_run_id) {
       const { data: run } = await supabase
