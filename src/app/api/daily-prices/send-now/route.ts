@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       (p: { commodity: string; price: number }) =>
         `• ${p.commodity}: ₦${Number(p.price).toLocaleString()}`,
     );
-    const messageText = `*Daily Prices (${priceDate})*\n${lines.join("\n")}`;
+    const messageText = `*Daily Prices Per KG (${priceDate})*\n${lines.join("\n")}`;
 
     // Test send to a single contact
     if (body.test_contact_id) {

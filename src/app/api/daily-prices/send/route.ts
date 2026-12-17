@@ -90,7 +90,7 @@ export async function POST(request: Request) {
       (p: { commodity: string; price: number }) =>
         `• ${p.commodity}: ₦${Number(p.price).toLocaleString()}`,
     );
-    const messageText = `*Daily Prices (${targetDate})*\n${lines.join("\n")}`;
+    const messageText = `*Daily Prices Per KG (${targetDate})*\n${lines.join("\n")}`;
 
     // 2. Resolve target contacts
     const targetContactIds = new Set<string>(contactIds);

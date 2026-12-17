@@ -31,7 +31,7 @@ export async function GET() {
           (p: { commodity: string; price: number }) =>
             `• ${p.commodity}: ₦${Number(p.price).toLocaleString()}`,
         );
-        messageText = `*Daily Prices (${priceDate})*\n${lines.join("\n")}`;
+        messageText = `*Daily Prices Per KG (${priceDate})*\n${lines.join("\n")}`;
       }
     }
 

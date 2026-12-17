@@ -181,7 +181,7 @@ export async function GET(request: Request) {
       (p: { commodity: string; price: number }) =>
         `• ${p.commodity}: ₦${Number(p.price).toLocaleString()}`,
     );
-    const messageText = `*Daily Prices (${latestRow.price_date})*\n${lines.join("\n")}`;
+    const messageText = `*Daily Prices Per KG (${latestRow.price_date})*\n${lines.join("\n")}`;
 
     const targetIds = new Set<string>(cfg.contact_ids ?? []);
     if (cfg.entity_ids?.length) {
